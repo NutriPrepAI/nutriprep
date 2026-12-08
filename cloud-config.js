@@ -1,1 +1,1 @@
-window.NP_CONFIG={url:'',key:''}; // Supabase project URL and publishable (or legacy anon) key ONLY.
+window.NP_CONFIG={url:'https://ufugramwiamgoupgnqbn.supabase.co',key:'sb_publishable_FDotW-mmUHX5OBKzOx-C6w_aNmjAZlM'};
