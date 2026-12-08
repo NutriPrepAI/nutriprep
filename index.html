@@ -101,4 +101,14 @@ const schedule=document.createElement('section');$('gym').prepend(schedule);cons
 window.installWorkoutPlanner({state,save,history,today,esc,schedule,scheduleDraw});
 window.installSupplements({state,save,today,esc});
 window.installDashboard({state,save,today,esc,nav,schedule,splits,habits,habitDraw,render});
-};</script><script>if("serviceWorker" in navigator && location.protocol!=="file:"){navigator.serviceWorker.register("./sw.js").catch(e=>console.warn("Offline setup failed",e));}</script><script src="cloud-config.js"></script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script><script src="planner.js"></script><script src="supplements.js"></script><script src="dashboard.js"></script><script src="vault.js"></script></html>
+};</script><script>if("serviceWorker" in navigator && location.protocol!=="file:"){navigator.serviceWorker.register("./sw.js").catch(e=>console.warn("Offline setup failed",e));}</script><script src="cloud-config.js"></script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script><script src="planner.js"></script><script src="supplements.js"></script><script src="dashboard.js">
+<script src="vault.js"></script>
+
+<a href="./push-test.html"
+   style="position:fixed;top:65px;right:10px;
+   z-index:9999;background:#b9f542;color:#000;
+   padding:12px;border-radius:10px;font-weight:bold;">
+   Test Notifications
+</a>
+
+</html>
