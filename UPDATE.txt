@@ -1,0 +1,1 @@
+V15.8 consolidated frontend. Upload all files from this ZIP to repository root. Back up data first. No database migration. Manual meal selection defaults to empty slots; auto generation avoids identical ingredient signatures. Existing recipe catalog retained; no new photos. Calendar alerts require import. Browser and account testing required.
