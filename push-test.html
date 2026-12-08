@@ -1,0 +1,210 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NutriPrep Push Test</title>
+
+<style>
+body {
+  background: #101810;
+  color: white;
+  font-family: Arial, sans-serif;
+  padding: 24px;
+}
+button {
+  display: block;
+  width: 100%;
+  background: #b9f542;
+  color: black;
+  padding: 16px;
+  border: 0;
+  border-radius: 12px;
+  margin: 15px 0;
+  font-size: 16px;
+  font-weight: bold;
+}
+button:disabled {
+  opacity: 0.5;
+}
+pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+a { color: #b9f542; }
+</style>
+</head>
+
+<body>
+
+<h1>NutriPrep Notifications</h1>
+<p>Register your device and test push notifications.</p>
+
+<button id="enable">Enable Notifications</button>
+<button id="register">Register Device</button>
+<button id="test">Send Test Notification</button>
+
+<pre id="status">Ready</pre>
+
+<a href="./">Back to NutriPrep</a>
+
+<script>
+const URL_BASE =
+  "https://ufugramwiamgoupgnqbn.supabase.co";
+
+const API_KEY =
+  "sb_publishable_FDotW-mmUHX5OBKzOx-C6w_aNmjAZlM";
+
+const status = document.getElementById("status");
+
+function show(message) {
+  status.textContent = message;
+}
+
+function session() {
+  const s = JSON.parse(localStorage.getItem(
+    "sb-ufugramwiamgoupgnqbn-auth-token"
+  ));
+
+  if (!s?.access_token || !s?.user?.id) {
+    throw new Error("Please sign in to NutriPrep first.");
+  }
+
+  return s;
+}
+
+function headers() {
+  return {
+    "Content-Type": "application/json",
+    "apikey": API_KEY,
+    "Authorization": "Bearer " + session().access_token
+  };
+}
+
+async function call(action) {
+  const response = await fetch(
+    URL_BASE + "/functions/v1/send-push",
+    {
+      method: "POST",
+      headers: headers(),
+      body: JSON.stringify({ action })
+    }
+  );
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(data.error || "Request failed");
+  }
+
+  return data;
+}
+
+function convertKey(key) {
+  const padding = "=".repeat((4 - key.length % 4) % 4);
+  const base64 = (key + padding)
+    .replace(/-/g, "+")
+    .replace(/_/g, "/");
+
+  return Uint8Array.from(
+    atob(base64),
+    c => c.charCodeAt(0)
+  );
+}
+
+document.getElementById("enable").onclick = async () => {
+  try {
+    if (!("Notification" in window) ||
+        !("PushManager" in window)) {
+      throw new Error(
+        "Open NutriPrep from your iPhone Home Screen."
+      );
+    }
+
+    const permission =
+      await Notification.requestPermission();
+
+    show("Notification permission: " + permission);
+
+  } catch (error) {
+    show(error.message);
+  }
+};
+
+document.getElementById("register").onclick = async () => {
+  try {
+    if (Notification.permission !== "granted") {
+      throw new Error("Enable notifications first.");
+    }
+
+    const s = session();
+
+    show("Preparing your device...");
+
+    const registration =
+      await navigator.serviceWorker.register("./sw.js");
+
+    await registration.update();
+
+    const ready = await navigator.serviceWorker.ready;
+
+    const { publicKey } = await call("public-key");
+
+    let subscription =
+      await ready.pushManager.getSubscription();
+
+    if (!subscription) {
+      subscription = await ready.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: convertKey(publicKey)
+      });
+    }
+
+    const response = await fetch(
+      URL_BASE +
+      "/rest/v1/push_subscriptions?on_conflict=endpoint",
+      {
+        method: "POST",
+        headers: {
+          ...headers(),
+          "Prefer": "resolution=merge-duplicates,return=minimal"
+        },
+        body: JSON.stringify({
+          user_id: s.user.id,
+          endpoint: subscription.endpoint,
+          subscription: subscription.toJSON(),
+          device_name: "NutriPrep device",
+          enabled: true
+        })
+      }
+    );
+
+    if (!response.ok) {
+      throw new Error(
+        "Device registration failed: " + response.status
+      );
+    }
+
+    show("Device registered successfully!");
+
+  } catch (error) {
+    show(error.message);
+  }
+};
+
+document.getElementById("test").onclick = async () => {
+  try {
+    show("Sending notification...");
+
+    const result = await call("test");
+
+    show(JSON.stringify(result, null, 2));
+
+  } catch (error) {
+    show(error.message);
+  }
+};
+</script>
+
+</body>
+</html>
