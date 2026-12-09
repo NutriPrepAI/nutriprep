@@ -1,7 +1,7 @@
 // barcode-scanner.js
 // Replace the entire existing file with this code.
-// Fixed duplicate camera IDs and improved error reporting.
-// Live camera testing is still required.
+// Camera scanning requires internet and camera permission.
+// Live iPhone camera compatibility still needs testing.
 
 (() => {
   "use strict";
@@ -93,17 +93,13 @@
     let scanner = null;
     let busy = false;
     let active = false;
-    let stopRequested = false;
 
     const area = $("npBarcodeCameraArea");
     const status = $("npBarcodeCameraStatus");
     const start = $("npBarcodeCamera");
-    const stopButton = $("npBarcodeCameraStop");
 
     async function stop() {
-      stopRequested = true;
-
-      if (busy) return false;
+      if (busy) return;
 
       busy = true;
 
@@ -114,27 +110,15 @@
 
         active = false;
 
-        if (scanner) {
-          scanner.clear();
-        }
+        if (scanner) scanner.clear();
 
         scanner = null;
         area.hidden = true;
         start.disabled = false;
 
-        status.textContent = "Camera stopped.";
-
-        return true;
-
       } catch (error) {
-        console.error("Barcode camera stop error:", error);
-
         status.textContent =
-          "Camera could not close: " +
-          (error.message || String(error));
-
-        return false;
-
+          "Camera could not close. Reload the app.";
       } finally {
         busy = false;
       }
@@ -151,15 +135,7 @@
         script.src =
           "https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js";
 
-        script.async = true;
-
-        script.onload = () => {
-          if (window.Html5Qrcode) {
-            resolve();
-          } else {
-            reject(new Error("Barcode library failed to initialise."));
-          }
-        };
+        script.onload = resolve;
 
         script.onerror = () => {
           script.remove();
@@ -171,34 +147,19 @@
           );
         };
 
-        document.head.appendChild(script);
+        document.head.append(script);
       });
     }
 
     start.onclick = async () => {
       if (busy || active) return;
 
-      stopRequested = false;
       busy = true;
       start.disabled = true;
-
       status.textContent = "Opening camera...";
 
       try {
-        if (!window.isSecureContext) {
-          throw new Error("Camera requires a secure HTTPS connection.");
-        }
-
-        if (!navigator.mediaDevices?.getUserMedia) {
-          throw new Error("Camera is not supported by this browser.");
-        }
-
         await library();
-
-        if (stopRequested) {
-          start.disabled = false;
-          return;
-        }
 
         area.hidden = false;
 
@@ -235,15 +196,12 @@
             if (
               !active ||
               busy ||
-              stopRequested ||
               !/^\d{8,14}$/.test(code)
             ) {
               return;
             }
 
-            const stopped = await stop();
-
-            if (!stopped) return;
+            await stop();
 
             $("npCode").value = code;
 
@@ -262,40 +220,28 @@
           "Align the barcode inside the camera frame.";
 
       } catch (error) {
-        console.error("Barcode camera error:", error);
+        area.hidden = true;
+        start.disabled = false;
 
         status.textContent =
-          "Camera error: " +
-          (error.message || String(error));
+          "Unable to open camera: " + (error?.message || String(error));
 
         try {
-          if (scanner) scanner.clear();
+          scanner?.clear();
         } catch {}
 
         scanner = null;
-        active = false;
-        area.hidden = true;
-        start.disabled = false;
 
       } finally {
         busy = false;
 
-        if (
-          active &&
-          (
-            stopRequested ||
-            document.hidden ||
-            document.getElementById("food")?.hidden
-          )
-        ) {
-          await stop();
+        if (document.hidden && active) {
+          stop();
         }
       }
     };
 
-    stopButton.onclick = () => {
-      stop();
-    };
+    $("npBarcodeCameraStop").onclick = stop;
 
     document.addEventListener(
       "visibilitychange",
@@ -304,18 +250,17 @@
       }
     );
 
-    const foodSection = document.getElementById("food");
-
-    if (foodSection) {
-      new MutationObserver(() => {
-        if (foodSection.hidden) {
-          stop();
-        }
-      }).observe(foodSection, {
+    new MutationObserver(() => {
+      if (document.getElementById("food")?.hidden) {
+        stop();
+      }
+    }).observe(
+      document.getElementById("food"),
+      {
         attributes: true,
         attributeFilter: ["hidden"]
-      });
-    }
+      }
+    );
 
     let product = null;
 
@@ -412,20 +357,13 @@
       $("npBarcodeStatus").textContent =
         "Looking up product...";
 
-      const controller = new AbortController();
-
-      const timeout = setTimeout(
-        () => controller.abort(),
-        20000
-      );
-
       try {
         const response = await fetch(
           "https://world.openfoodfacts.org/api/v2/product/" +
           code +
           ".json?fields=product_name,brands,nutriments,serving_quantity",
           {
-            signal: controller.signal
+            signal: AbortSignal.timeout(20000)
           }
         );
 
@@ -466,12 +404,9 @@
 
       } catch (error) {
         $("npBarcodeStatus").textContent =
-          error.name === "AbortError"
-            ? "Lookup timed out. Please try again."
-            : error.message || "Lookup failed.";
+          error.message || "Lookup failed.";
 
       } finally {
-        clearTimeout(timeout);
         $("npLookup").disabled = false;
       }
     };
@@ -496,18 +431,9 @@
       for (
         const [key, number] of Object.entries(nutrition)
       ) {
-        const input = $(key);
+        $(key).value = number ?? "";
 
-        if (!input) continue;
-
-        input.value =
-          number == null
-            ? ""
-            : key === "cal"
-              ? Math.round(number)
-              : number;
-
-        input.dispatchEvent(
+        $(key).dispatchEvent(
           new Event("input", { bubbles: true })
         );
       }

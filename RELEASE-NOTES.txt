@@ -1,7 +1,5 @@
-NutriPrep V17 Final — release candidate 1
-Based on the supplied working GitHub archive, not a fresh rewrite.
-Changed: index.html, dashboard.js, dashboard.css, sw.js.
-New home nutrition ring, macro progress, body trend charts, empty-plan action, Midnight Lime default for new settings, reminder navigation and responsive styling.
-Existing AI/barcode, account, cloud, workout, recipe, supplement and notification scripts preserved. Fixed sparse service worker cache list and included AI scanner. Existing saved theme is retained.
-Deployment: keep the original ZIP as backup; upload the four changed files to the repository root in one commit. Do not change Supabase or delete user data. Wait for GitHub Pages deployment, refresh desktop, then reopen iPhone app. Test login, diary save and sync, AI scan, barcode scan, reminders, meal planner, workouts and charts. Roll back the four files from the backup if necessary.
-Checks: Node syntax checks for all JS and inline scripts; local cache paths verified. No live browser/device/backend tests performed. Existing workout demonstrations are text guidance/links, not new original images. Recipe photos and expanded recipe library, new exercise illustrations, supplement scheduling enhancements and other deeper feature upgrades are not included in this candidate. Existing backend quotas and limitations remain.
+NutriPrep Studio V20 — release candidate 1
+Consolidated repository snapshot plus Stage 2 changes and supplement product image lookup. Existing cloud configuration, authentication, notification scripts and service worker push handlers retained. Barcode scanner restored from previously supplied fixed file.
+Checks: JavaScript syntax (including inline scripts) and service worker cache file existence passed. Browser smoke test blocked by environment browser policy. No live account, camera or notification tests performed.
+Outstanding: licensed meal photographs, male/female exercise demonstrations, individually reviewed tutorial URLs, supplement nutrition diary integration and production security review. Supplement images depend on Open Food Facts availability. Existing calendar export remains alongside push reminder management.
+Do not overwrite the live repository before backing it up and testing. No database migration required by this package. Do not run setup.sql again for existing accounts.
