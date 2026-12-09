@@ -241,7 +241,7 @@
       }
     };
 
-    $("npCameraStop").onclick = stop;
+    $("npBarcodeCameraStop").onclick = stop;
 
     document.addEventListener(
       "visibilitychange",
