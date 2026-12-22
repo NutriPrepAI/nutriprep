@@ -1,0 +1,1084 @@
+import { useEffect, useState, useRef } from "react";
+import {
+  Camera,
+  Plus,
+  Star,
+  Copy,
+  Trash2,
+  ScanBarcode,
+  ImagePlus,
+  Utensils,
+  Shuffle,
+  CirclePlus,
+  Check,
+  ShoppingCart,
+  BookOpen,
+  Save,
+} from "lucide-react";
+import { recipes, cookingGuides } from "./catalog";
+import {
+  useApp,
+  Modal,
+  DatePicker,
+  Button,
+  Field,
+  Select,
+  Message,
+  Tabs,
+  PageTop,
+  SectionTitle,
+  Row,
+  photo,
+  Nutrition,
+} from "./ui";
+import {
+  generatePlan,
+  keys,
+  names,
+  types,
+  fromRecipe,
+  total,
+  groceries,
+  delta,
+  round,
+  matches,
+  diets,
+  estimate,
+  formatDay,
+} from "./model";
+import { invoke } from "./cloud";
+
+function foodImage(m) {
+  if (/^data:image\/(jpeg|png|webp);base64,/.test(m.photo)) return m.photo;
+  const n = m.name.toLowerCase();
+  const file = /yogurt|oat/.test(n)
+    ? "yogurt"
+    : /shake|whey/.test(n)
+      ? "shake"
+      : /paneer/.test(n)
+        ? "paneer"
+        : /egg/.test(n)
+          ? "eggs"
+          : /tofu/.test(n)
+            ? "tofu"
+            : /bowl|salad/.test(n)
+              ? "bowl"
+              : /curry|dal|rajma|tarkari/.test(n)
+                ? "curry"
+                : /rice/.test(n)
+                  ? "rice"
+                  : null;
+  return file ? "./assets/" + file + ".jpg" : null;
+}
+const same = (a, b) => a.name === b.name && +a.cal === +b.cal;
+function Description({ m }) {
+  return (
+    <>
+      {m.name}
+      <small>
+        {m.servings || 1} serving{m.servings > 1 ? "s" : ""} · Protein{" "}
+        {round(+m.protein || 0)} g
+      </small>
+    </>
+  );
+}
+export function MealRows({ compact = false }) {
+  const { s, date, open } = useApp(),
+    meals = s.meals[date] || [];
+  if (!compact)
+    return types.map((t, i) => {
+      const entries = meals
+        .map((m, j) => ({ m, j }))
+        .filter(({ m }) => (types.includes(m.type) ? m.type === t : i === 3));
+      return (
+        <div className="food-group" key={t}>
+          <div className="spread">
+            <h3>{t === "Snack" ? "Snacks" : t}</h3>
+            <span className="inline">
+              {Math.round(total(entries.map((x) => x.m)).cal)} kcal
+              <button
+                aria-label={"Add " + t}
+                className="icon link"
+                onClick={() => open({ id: "log", type: t })}
+              >
+                <CirclePlus />
+              </button>
+            </span>
+          </div>
+          {entries.map(({ m, j }) => (
+            <Row
+              key={j}
+              icon={Utensils}
+              image={foodImage(m)}
+              right={<b>{Math.round(m.cal)} kcal</b>}
+              onClick={() => open({ id: "edit", m, j })}
+            >
+              <Description m={m} />
+            </Row>
+          ))}
+          {!entries.length && (
+            <button
+              className="empty"
+              onClick={() => open({ id: "log", type: t })}
+            >
+              Add a {t.toLowerCase()} entry
+            </button>
+          )}
+        </div>
+      );
+    });
+  return meals.length ? (
+    meals.map((m, i) => (
+      <Row
+        key={i}
+        icon={Utensils}
+        image={foodImage(m)}
+        sub={(m.type || "Meal") + " · " + round(m.protein || 0) + " g protein"}
+        right={<b>{Math.round(m.cal)} kcal</b>}
+        onClick={() => open({ id: "edit", j: i, m })}
+      >
+        {m.name}
+      </Row>
+    ))
+  ) : (
+    <Button icon={Plus} className="full" onClick={() => open({ id: "log" })}>
+      Log your first meal
+    </Button>
+  );
+}
+export function Food() {
+  const { foodTab, setFoodTab, date, open } = useApp();
+  return (
+    <>
+      <PageTop title="Food">
+        <DatePicker />
+      </PageTop>
+      <Tabs
+        items={["Diary", "Meal Plan", "Grocery List"]}
+        value={foodTab}
+        onChange={setFoodTab}
+      />
+      {foodTab === "Diary" ? (
+        <div className="columns diary-grid">
+          <section className="card">
+            <div className="spread">
+              <h2>Food Diary</h2>
+              <div className="inline">
+                <button
+                  className="icon"
+                  aria-label="Favourites"
+                  onClick={() => open({ id: "favourites" })}
+                >
+                  <Star />
+                </button>
+                <button
+                  className="icon"
+                  aria-label="Copy yesterday"
+                  onClick={() => open({ id: "copy" })}
+                >
+                  <Copy />
+                </button>
+              </div>
+            </div>
+            <MealRows />
+            <div className="pair">
+              <Button
+                className="primary"
+                icon={Plus}
+                onClick={() => open({ id: "log" })}
+              >
+                Add Food
+              </Button>
+              <Button
+                icon={Camera}
+                className="primary"
+                onClick={() => open({ id: "scan" })}
+              >
+                AI Scan
+              </Button>
+            </div>
+          </section>
+          <div className="stack">
+            <section className="card">
+              <SectionTitle
+                action="Edit Goals"
+                onClick={() => open({ id: "goals" })}
+              >
+                Daily Nutrition
+              </SectionTitle>
+              <Nutrition />
+            </section>
+            <section className="card">
+              <Row icon={ScanBarcode} onClick={() => open({ id: "barcode" })}>
+                Scan barcode
+              </Row>
+              <Row
+                icon={Star}
+                color="gold"
+                onClick={() => open({ id: "favourites" })}
+              >
+                Favourites
+              </Row>
+              <Row
+                icon={Copy}
+                color="purple"
+                onClick={() => open({ id: "copy" })}
+              >
+                Copy yesterday
+              </Row>
+              <Row
+                icon={BookOpen}
+                color="green"
+                onClick={() => setFoodTab("Meal Plan")}
+              >
+                Browse recipes
+              </Row>
+            </section>
+          </div>
+        </div>
+      ) : (
+        <Planner key={date + foodTab} />
+      )}
+    </>
+  );
+}
+function Planner() {
+  const { s, change, date, cfg, open, foodTab, setFoodTab, notify } = useApp();
+  const saved = s.dailyPlans.filter((p) => p.date === date).at(-1);
+  const [diet, setDiet] = useState(cfg.diet),
+    [query, setQuery] = useState(""),
+    [high, setHigh] = useState(!!cfg.pcosFriendly);
+  const [items, setItems] = useState(
+    saved?.items?.filter((x) => recipes[x.i]) || [],
+  );
+  const [cuisine, setCuisine] = useState("All");
+  const pool = recipes
+    .map((r, i) => i)
+    .filter(
+      (i) =>
+        matches(recipes[i], diet) &&
+        (!high || (recipes[i][3][4] >= 5 && recipes[i][3][1] >= 15)) &&
+        (cuisine === "All" || recipes[i][5] === cuisine),
+    );
+  const list = groceries(items);
+  function generate() {
+    setItems(generatePlan(pool, cfg));
+  }
+  const sums = total(items.map(fromRecipe));
+  const setItem = (j, updates) =>
+    setItems(items.map((v, i) => (j === i ? { ...v, ...updates } : v)));
+  function savePlan() {
+    change((d) => {
+      d.dailyPlans.push({ date, items });
+    }, "Meal plan saved");
+  }
+  if (foodTab === "Grocery List")
+    return (
+      <section className="card medium">
+        <SectionTitle
+          icon={ShoppingCart}
+          action="Meal Plan"
+          onClick={() => setFoodTab("Meal Plan")}
+        >
+          Grocery List
+        </SectionTitle>
+        {list.length ? (
+          <>
+            <p>From the saved plan for {formatDay(date)}</p>
+            {list.map(([name, g]) => (
+              <label className="check list" key={name}>
+                <input
+                  type="checkbox"
+                  checked={!!s.groceries[date]?.[name]}
+                  onChange={(e) =>
+                    change((d) => {
+                      (d.groceries[date] ??= {})[name] = e.target.checked;
+                    })
+                  }
+                />
+                <span className="grow">{name}</span>
+                {g} g
+              </label>
+            ))}
+            <Button
+              onClick={() =>
+                change((d) => {
+                  d.groceries[date] = {};
+                })
+              }
+            >
+              Uncheck all
+            </Button>
+          </>
+        ) : (
+          <p>Save a meal plan for this date to build a shopping list.</p>
+        )}
+      </section>
+    );
+  return (
+    <div className="columns">
+      <section className="card stack">
+        <h2>Meal Planner</h2>
+        <div className="pair">
+          <Select
+            label="Diet"
+            items={diets}
+            value={diet}
+            onChange={(e) => setDiet(e.target.value)}
+          />
+          <Select
+            label="Cuisine"
+            items={["All", ...new Set(recipes.map((r) => r[5]))]}
+            value={cuisine}
+            onChange={(e) => setCuisine(e.target.value)}
+          />
+        </div>
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={high}
+            onChange={(e) => setHigh(e.target.checked)}
+          />
+          15+ g protein &amp; 5+ g fibre per serving
+        </label>
+        <Button
+          className="primary"
+          icon={Shuffle}
+          disabled={!pool.length}
+          onClick={generate}
+        >
+          Generate day plan
+        </Button>
+        {items.map(({ i, t, q }, j) => (
+          <div key={j} className="plan-entry">
+            <Select
+              label={t}
+              value={recipes[i][0]}
+              items={[...new Set([i, ...pool])].map((k) => recipes[k][0])}
+              onChange={(e) =>
+                setItem(j, {
+                  i: recipes.findIndex((r) => r[0] === e.target.value),
+                })
+              }
+            />
+            <Select
+              label="Servings"
+              items={Array.from({ length: 20 }, (_, k) => (k + 1) / 4)}
+              value={q}
+              onChange={(e) => setItem(j, { q: +e.target.value })}
+            />
+            <button
+              className="icon"
+              aria-label={"Remove " + t}
+              onClick={() => setItems(items.filter((_, k) => k !== j))}
+            >
+              <Trash2 />
+            </button>
+          </div>
+        ))}
+        {!!items.length && (
+          <>
+            <b>
+              {Math.round(sums.cal)} / {cfg.cal} kcal ·{" "}
+              {Math.round(sums.protein)} g protein
+            </b>
+            <div className="pair">
+              <Button icon={Save} onClick={savePlan}>
+                Save plan
+              </Button>
+              <Button
+                icon={Plus}
+                onClick={() => {
+                  if (
+                    confirm("Log " + items.length + " meals for " + date + "?")
+                  ) {
+                    change((d) => {
+                      (d.meals[date] ??= []).push(...items.map(fromRecipe));
+                    }, "Meals logged");
+                    setFoodTab("Diary");
+                  }
+                }}
+              >
+                Log plan
+              </Button>
+            </div>
+            <Button
+              onClick={() => {
+                savePlan();
+                setFoodTab("Grocery List");
+              }}
+            >
+              Save &amp; view grocery list
+            </Button>
+          </>
+        )}
+        <p>
+          Plans use your calorie, protein and fibre goals. Regenerate to apply
+          changed filters. Check labels for allergens. Nutrition values are
+          estimates.
+        </p>
+        {s.dailyPlans.length > 0 && (
+          <details>
+            <summary>Previous plans</summary>
+            {s.dailyPlans
+              .slice()
+              .reverse()
+              .map((p, i) => (
+                <Row
+                  key={i}
+                  sub={p.items.map((x) => recipes[x.i]?.[0]).join(", ")}
+                  onClick={() => setItems(p.items.filter((x) => recipes[x.i]))}
+                >
+                  {p.date}
+                </Row>
+              ))}
+          </details>
+        )}
+      </section>
+      <section className="card">
+        <SectionTitle icon={BookOpen}>Recipes</SectionTitle>
+        <Field
+          type="search"
+          aria-label="Find recipes"
+          placeholder="Find a recipe"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+        />
+        {pool
+          .filter((i) =>
+            recipes[i][0].toLowerCase().includes(query.toLowerCase()),
+          )
+          .map((i) => (
+            <Row
+              image={foodImage(fromRecipe({ i }))}
+              icon={Utensils}
+              key={i}
+              sub={
+                Math.round(recipes[i][3][0]) +
+                " kcal · " +
+                recipes[i][5] +
+                " · " +
+                cookingGuides[i][0] +
+                " min"
+              }
+              onClick={() =>
+                open({
+                  id: "recipe",
+                  i,
+                  add: (item) => setItems([...items, item]),
+                })
+              }
+            >
+              {recipes[i][0]}
+            </Row>
+          ))}
+        {!pool.length && <p>No recipes match those filters.</p>}
+      </section>
+    </div>
+  );
+}
+function Recipe() {
+  const {
+      open,
+      modal: { i, add },
+      dismiss,
+    } = useApp(),
+    r = recipes[i],
+    [q, setQ] = useState(1),
+    [t, setT] = useState(r[6][0]);
+  const m = fromRecipe({ i, q, t });
+  return (
+    <Modal title={r[0]}>
+      <div className="stack">
+        <div className="pair">
+          <Select
+            label="Meal"
+            items={types}
+            value={t}
+            onChange={(e) => setT(e.target.value)}
+          />
+          <Select
+            label="Servings"
+            items={Array.from({ length: 20 }, (_, j) => (j + 1) / 4)}
+            value={q}
+            onChange={(e) => setQ(+e.target.value)}
+          />
+        </div>
+        <b>
+          {m.cal} kcal · {m.protein} g protein · {cookingGuides[i][0]} min
+        </b>
+        <div>
+          {r[2].map(([k, v]) => (
+            <p key={k} className="spread">
+              {k}
+              <b>{round(v * q)} g</b>
+            </p>
+          ))}
+        </div>
+        <ol>
+          {cookingGuides[i][1].split("|").map((step, j) => (
+            <li key={j}>{step}</li>
+          ))}
+        </ol>
+        <div className="pair">
+          <Button
+            onClick={() => {
+              add({ i, t, q });
+              dismiss();
+            }}
+          >
+            Add to plan
+          </Button>
+          <Button className="primary" onClick={() => open({ id: "log", m })}>
+            Log food
+          </Button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+function MealEditor() {
+  const {
+    modal: { m = {}, j, type },
+    open,
+    s,
+    date,
+    change,
+    dismiss,
+  } = useApp();
+  const edit = j != null,
+    fav = s.studioFavourites.some((x) => same(x, m));
+  const [pic, setPic] = useState(m.photo || ""),
+    [error, setError] = useState(""),
+    [portion, setPortion] = useState(m.servings || 1);
+  const [values, setValues] = useState(
+    Object.fromEntries(keys.map((k) => [k, m[k] ?? ""])),
+  );
+  const [base, setBase] = useState(values);
+  const [size, setSize] = useState(m.servings || 1);
+  function scale(q) {
+    setPortion(q);
+    if (q > 0)
+      setValues(
+        Object.fromEntries(
+          keys.map((k) => [
+            k,
+            base[k] === "" ? "" : round((base[k] * q) / size),
+          ]),
+        ),
+      );
+  }
+  function save(e) {
+    e.preventDefault();
+    const fields = Object.fromEntries(new FormData(e.target));
+    const meal = {
+      ...m,
+      ...fields,
+      name: fields.name.trim(),
+      photo: pic,
+      servings: +portion,
+    };
+    if (!edit) delete meal.supplementId;
+    if (!meal.name) return setError("Enter a food name.");
+    keys.forEach((k) => (meal[k] = +values[k]));
+    change(
+      (d) => {
+        const list = (d.meals[date] ??= []);
+        if (edit) list[j] = meal;
+        else list.push(meal);
+        if (fields.favourite) {
+          delete meal.favourite;
+          if (!d.studioFavourites.some((x) => same(x, meal)))
+            d.studioFavourites.push({ ...meal });
+        }
+      },
+      edit ? "Meal updated" : "Food logged",
+    );
+    dismiss();
+  }
+  return (
+    <Modal title={edit ? "Edit food" : "Log Food"}>
+      {!edit && (
+        <div className="mini-actions">
+          {[
+            [Camera, "AI Scan", "scan"],
+            [ScanBarcode, "Barcode", "barcode"],
+            [Star, "Favourites", "favourites"],
+          ].map(([Icon, label, id]) => (
+            <Button key={id} icon={Icon} onClick={() => open({ id, type })}>
+              {label}
+            </Button>
+          ))}
+        </div>
+      )}
+      <form onSubmit={save}>
+        <Field
+          label="Food name"
+          name="name"
+          placeholder="e.g. Greek yogurt"
+          defaultValue={m.name}
+          required
+          maxLength={140}
+        />
+        <div className="pair">
+          <Select
+            label="Meal"
+            items={types}
+            name="type"
+            defaultValue={type || m.type || "Snack"}
+          />
+          <Field
+            label="Servings"
+            type="number"
+            min=".01"
+            max="100"
+            step="any"
+            required
+            value={portion}
+            onChange={(e) => scale(e.target.value)}
+          />
+        </div>
+        <small>
+          Total for {portion} serving(s) · {formatDay(date)}
+        </small>
+        <div className="pair">
+          {keys.map((k, i) => (
+            <Field
+              key={k}
+              label={names[i] + (i ? " (g)" : " (kcal)")}
+              min="0"
+              max={i ? 5000 : 50000}
+              step="any"
+              type="number"
+              required={!i}
+              placeholder="0"
+              value={values[k]}
+              onChange={(e) => {
+                const next = { ...values, [k]: e.target.value };
+                setValues(next);
+                setBase(next);
+                setSize(+portion || 1);
+              }}
+            />
+          ))}
+        </div>
+        {pic ? (
+          <div className="inline">
+            <img className="thumb" src={pic} alt="Meal" />
+            <button type="button" onClick={() => setPic("")}>
+              Remove photo
+            </button>
+          </div>
+        ) : (
+          <label className="file link">
+            <ImagePlus />
+            Attach photo
+            <input
+              type="file"
+              accept="image/*"
+              onChange={async (e) => {
+                try {
+                  setPic(await photo(e.target.files[0], 480));
+                } catch (err) {
+                  setError(err.message);
+                }
+              }}
+            />
+          </label>
+        )}
+        {!fav ? (
+          <label className="check">
+            <input name="favourite" type="checkbox" />
+            Save as favourite
+          </label>
+        ) : (
+          <button
+            type="button"
+            className="link"
+            onClick={() =>
+              change((d) => {
+                d.studioFavourites = d.studioFavourites.filter(
+                  (x) => !same(x, m),
+                );
+              })
+            }
+          >
+            Remove from favourites
+          </button>
+        )}
+        <Message>{error}</Message>
+        <Button className="primary" type="submit">
+          {edit ? "Save changes" : "Add to diary"}
+        </Button>
+        {edit && (
+          <Button
+            className="danger"
+            icon={Trash2}
+            onClick={() => {
+              if (confirm("Remove this food from your diary?")) {
+                change((d) => {
+                  d.meals[date].splice(j, 1);
+                }, "Entry removed");
+                dismiss();
+              }
+            }}
+          >
+            Delete entry
+          </Button>
+        )}
+      </form>
+    </Modal>
+  );
+}
+function Scan() {
+  const { user, exit, open, modal } = useApp();
+  const [example, showExample] = useState(false);
+  const [image, setImage] = useState(""),
+    [data, setData] = useState(),
+    [portions, setPortions] = useState([]),
+    [busy, setBusy] = useState(false),
+    [error, setError] = useState("");
+  const controller = useRef(new AbortController());
+  useEffect(() => () => controller.current.abort(), []);
+  async function choose(e) {
+    const f = e.target.files[0];
+    if (!f) return;
+    showExample(false);
+    setError("");
+    setData(null);
+    setImage("");
+    setBusy(true);
+    try {
+      setImage(await photo(f));
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function scan() {
+    setBusy(true);
+    setError("");
+    try {
+      const r = await invoke(
+        "food-scan",
+        { image: image.split(",")[1], mimeType: "image/jpeg" },
+        controller.current.signal,
+      );
+      estimate(r);
+      setPortions(r.items.map((x) => x.grams));
+      setData(r);
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  const meal = data && estimate(data, portions);
+  return (
+    <Modal title="AI Meal Scan">
+      <div className="stack">
+        <p>
+          Gemini estimates portions from your meal photo. Only send food images
+          you’re comfortable sharing with Google. Free-tier images may be used
+          to improve its services.
+        </p>
+        {image && <img src={image} alt="Meal preview" className="preview" />}
+        <div className="pair">
+          {["Take photo", "Upload photo"].map((n, i) => (
+            <label className="btn file" key={n}>
+              {i ? <ImagePlus /> : <Camera />}
+              {n}
+              <input
+                disabled={busy}
+                type="file"
+                accept="image/*"
+                capture={i ? undefined : "environment"}
+                onChange={choose}
+              />
+            </label>
+          ))}
+        </div>
+        <Message>{error}</Message>
+        {!user && !example ? (
+          <>
+            <small>
+              Sign in to analyse your photo with Gemini. You can also try
+              portion editing on a prefilled example.
+            </small>
+            <Button className="primary" onClick={exit}>
+              Sign in for AI Scan
+            </Button>
+            <Button
+              disabled={busy}
+              onClick={() => {
+                setImage("./assets/bowl.jpg");
+                setPortions([150, 80, 90]);
+                showExample(true);
+                setError("");
+                setData({
+                  mealName: "Sample salad bowl",
+                  notes: "Sample values for practice. Your photo was not sent.",
+                  items: [
+                    {
+                      name: "Chickpeas",
+                      grams: 150,
+                      calories: 246,
+                      protein: 13.5,
+                      carbs: 41,
+                      fat: 3.9,
+                      fibre: 11.4,
+                    },
+                    {
+                      name: "Avocado",
+                      grams: 80,
+                      calories: 128,
+                      protein: 1.6,
+                      carbs: 6.8,
+                      fat: 11.8,
+                      fibre: 5.4,
+                    },
+                    {
+                      name: "Vegetables",
+                      grams: 90,
+                      calories: 30,
+                      protein: 1,
+                      carbs: 6,
+                      fat: 0.3,
+                      fibre: 2,
+                    },
+                  ],
+                });
+              }}
+            >
+              Try sample portions
+            </Button>
+          </>
+        ) : data ? (
+          <>
+            <h3>{meal.name}</h3>
+            {data.items.map((x, i) => (
+              <Field
+                key={i}
+                label={x.name + " (g)"}
+                type="number"
+                min="0"
+                max="10000"
+                step="any"
+                value={portions[i]}
+                onChange={(e) =>
+                  setPortions(
+                    portions.map((v, j) =>
+                      j === i
+                        ? Math.max(0, Math.min(10000, +e.target.value))
+                        : v,
+                    ),
+                  )
+                }
+              />
+            ))}
+            <b>
+              {meal.cal} kcal · {meal.protein} g protein
+            </b>
+            <p>{String(data.notes || "Review the estimated quantities.")}</p>
+            <Button
+              className="primary"
+              disabled={!meal.cal}
+              onClick={() => open({ id: "log", m: meal, type: modal.type })}
+            >
+              Review &amp; log
+            </Button>
+          </>
+        ) : (
+          <Button className="primary" disabled={!image || busy} onClick={scan}>
+            {busy ? "Preparing estimate…" : "Analyse photo"}
+          </Button>
+        )}
+        <Button onClick={() => open({ id: "log", type: modal.type })}>
+          Enter manually
+        </Button>
+      </div>
+    </Modal>
+  );
+}
+export function Barcode({ onProduct }) {
+  const [code, setCode] = useState(""),
+    [error, setError] = useState(""),
+    [busy, setBusy] = useState(false),
+    [camera, setCamera] = useState(false);
+  const video = useRef(null);
+  useEffect(() => {
+    if (!camera) return;
+    let stopped = false,
+      controls;
+    import("@zxing/browser")
+      .then(async ({ BrowserMultiFormatOneDReader }) => {
+        if (stopped) return;
+        controls =
+          await new BrowserMultiFormatOneDReader().decodeFromConstraints(
+            { video: { facingMode: "environment" } },
+            video.current,
+            (result, err, ctrl) => {
+              if (!stopped && result) {
+                setCode(result.getText());
+                ctrl.stop();
+                setCamera(false);
+              }
+            },
+          );
+        if (stopped) controls.stop();
+      })
+      .catch(() => {
+        setError("Camera unavailable. Enter the barcode below.");
+        setCamera(false);
+      });
+    return () => {
+      stopped = true;
+      controls?.stop();
+    };
+  }, [camera]);
+  async function lookup() {
+    if (!/^\d{8,14}$/.test(code)) return setError("Enter 8–14 barcode digits.");
+    setBusy(true);
+    setError("");
+    setCamera(false);
+    try {
+      const response = await fetch(
+        "https://world.openfoodfacts.org/api/v2/product/" +
+          code +
+          ".json?fields=product_name,nutriments,image_front_small_url",
+        { signal: AbortSignal.timeout(15000) },
+      );
+      const { product } = await response.json();
+      if (!product)
+        throw Error("No match. Check the barcode or enter manually.");
+      const n = product.nutriments || {};
+      onProduct({
+        name: product.product_name || "",
+        barcode: code,
+        cal:
+          n["energy-kcal_100g"] ??
+          (n.energy_100g ? round(n.energy_100g / 4.184) : ""),
+        protein: n.proteins_100g ?? "",
+        carbs: n.carbohydrates_100g ?? "",
+        fat: n.fat_100g ?? "",
+        fibre: n.fiber_100g ?? "",
+        image: product.image_front_small_url,
+      });
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="stack">
+      {camera && <video muted playsInline ref={video} className="preview" />}
+      <Button icon={ScanBarcode} onClick={() => setCamera(!camera)}>
+        {camera ? "Stop camera" : "Scan with camera"}
+      </Button>
+      <Field
+        label="Product barcode"
+        inputMode="numeric"
+        value={code}
+        onChange={(e) => setCode(e.target.value.trim())}
+      />
+      <Button disabled={busy} onClick={lookup}>
+        {busy ? "Looking up…" : "Find product"}
+      </Button>
+      <Message>{error}</Message>
+      <small>
+        Open Food Facts · Verify values per 100 g or 100 ml against the label.
+      </small>
+    </div>
+  );
+}
+export function FoodDialog() {
+  const { modal, open, s, date, change, dismiss } = useApp(),
+    { id, type } = modal;
+  if (id === "log" || id === "edit") return <MealEditor />;
+  if (id === "scan") return <Scan />;
+  if (id === "recipe") return <Recipe />;
+  if (id === "barcode")
+    return (
+      <Modal title="Barcode lookup">
+        <Barcode
+          onProduct={(m) =>
+            open({ id: "log", m: { ...m, name: m.name + " (100 g/ml)" }, type })
+          }
+        />
+        <Button className="full" onClick={() => open({ id: "log", type })}>
+          Enter manually
+        </Button>
+      </Modal>
+    );
+  if (id === "copy") {
+    const prev = s.meals[delta(date, -1)] || [];
+    return (
+      <Modal title="Copy yesterday">
+        <p>
+          {prev.length
+            ? "Add " +
+              prev.length +
+              " entries to " +
+              formatDay(date) +
+              "? Existing meals will stay."
+            : "No meals logged on the previous day."}
+        </p>
+        {prev.map((m, i) => (
+          <p key={i}>
+            {m.name} · {m.cal} kcal
+          </p>
+        ))}
+        <Button
+          className="primary full"
+          disabled={!prev.length}
+          onClick={() => {
+            change((d) => {
+              (d.meals[date] ??= []).push(
+                ...structuredClone(prev).map((m) => {
+                  delete m.supplementId;
+                  return m;
+                }),
+              );
+            }, "Meals copied");
+            dismiss();
+          }}
+        >
+          Copy meals
+        </Button>
+      </Modal>
+    );
+  }
+  return (
+    <Modal title="Favourites">
+      {s.studioFavourites.length ? (
+        s.studioFavourites.map((m, i) => (
+          <div key={i} className="inline">
+            <Row
+              icon={Star}
+              image={foodImage(m)}
+              sub={m.cal + " kcal"}
+              onClick={() => open({ id: "log", m, type })}
+            >
+              {m.name}
+            </Row>
+            <button
+              className="icon"
+              aria-label="Remove favourite"
+              onClick={() =>
+                change((d) => {
+                  d.studioFavourites.splice(i, 1);
+                })
+              }
+            >
+              <Trash2 />
+            </button>
+          </div>
+        ))
+      ) : (
+        <p>Choose “Save as favourite” when you log or edit food.</p>
+      )}
+    </Modal>
+  );
+}

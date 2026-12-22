@@ -1,0 +1,23 @@
+lift.jpg — https://images.unsplash.com/photo-1581009146145-b5ef050c2e1e
+press.jpg — https://images.unsplash.com/photo-1583454110551-21f2fa2afe61
+barbell.jpg — https://images.unsplash.com/photo-1517836357463-d25dfeac3438
+arms.jpg — https://images.unsplash.com/photo-1534367507873-d2d7e24c797f
+legs.jpg — https://images.unsplash.com/photo-1517963879433-6ad2b056d712
+core.jpg — https://images.unsplash.com/photo-1518611012118-696072aa579a
+pushup.jpg — https://images.unsplash.com/photo-1571019614242-c5c5dee9f50b
+yogurt.jpg — https://images.unsplash.com/photo-1488477181946-6428a0291777
+shake.jpg — https://images.unsplash.com/photo-1579954115545-a95591f28bfc
+bowl.jpg — https://images.unsplash.com/photo-1512621776951-a57141f2eefd
+tofu.jpg — https://images.unsplash.com/photo-1546069901-d5bfd2cbfb1f
+curry.jpg — https://images.unsplash.com/photo-1585937421612-70a008356fbe
+rice.jpg — https://images.unsplash.com/photo-1512058564366-18510be2db19
+eggs.jpg — https://images.unsplash.com/photo-1490645935967-10de6ba17061
+paneer.jpg — https://images.unsplash.com/photo-1603894584373-5ac82b2ae398
+berries.jpg — https://images.unsplash.com/photo-1553530666-ba11a7da3888
+salmon.jpg — https://images.unsplash.com/photo-1519708227418-c8fd9a32b7a2
+profile.jpg — https://images.unsplash.com/photo-1500648767791-00dcc994a43e
+
+Exercise position images in exercises/ are from https://github.com/yuhonas/free-exercise-db (Unlicense, see exercise-LICENSE.txt). Filenames retain source IDs.
+Meal, workout background and sample portrait photos above are from Unsplash (https://unsplash.com/license).
+Studio mascot and emblem artwork created for NutriPrep with OpenAI.
+Inter Variable from @fontsource-variable/inter (see inter-LICENSE.txt).

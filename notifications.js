@@ -20,7 +20,7 @@
 
   async function call(action) {
     const response = await fetch(
-      window.NP_CONFIG.url + "/functions/v1/send-push",
+      window.NP_PREVIEW ? "./send-push" : window.NP_CONFIG.url + "/functions/v1/send-push",
       {
         method: "POST",
         headers: await headers(),
@@ -70,7 +70,7 @@
   function install() {
     const profile = document.getElementById("profile");
 
-    if (!profile || !window.npVault || !window.npAuth) {
+    if (!profile || !window.npAuth) {
       setTimeout(install, 1000);
       return;
     }
@@ -230,7 +230,7 @@
 
     profile.prepend(panel);
 
-    const $ = id => document.getElementById(id);
+    const $ = id => panel.querySelector("#" + id);
     const show = text => $("npPushStatus").textContent = text;
     const reminderStatus = text =>
       $("npReminderStatus").textContent = text;
@@ -614,5 +614,9 @@
     loadReminders();
   }
 
-  install();
+  if (document.getElementById('root')) {
+    window.installNotifications = install;
+  } else {
+    install();
+  }
 })();

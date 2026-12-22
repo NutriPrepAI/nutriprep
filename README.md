@@ -1,2 +1,46 @@
-# nutriprep
-fitnes app
+# NutriPrep by Subodh · V23
+
+NutriPrep is an installable fitness and nutrition tracker. Home, Food, Workout, Progress and Profile share a single diary. The AI Coach opens from Home.
+
+## Run locally
+
+Use Node 24 and npm. Both entry pages load the compiled static app from `dist/`. The branch includes the built files for the existing GitHub Pages setup.
+
+```sh
+npm ci
+npm run build
+npm start
+```
+
+Open `http://localhost:3000/`. The preview server opens a sample profile by default. It forwards only the three named Supabase function routes, using the caller’s access token. It is intended for personal testing. The static GitHub Pages build opens sign-in first and calls Supabase directly.
+
+Run `npm run build` after changing source files. It refreshes the browser bundles, the alternate `studio23.html` entry and the service worker’s public file list. The worker caches the app shell and static assets. Cloud records and AI responses stay out of that cache.
+
+## Verification
+
+```sh
+npm test
+npm run test:e2e
+npm audit --omit=dev
+```
+
+The browser suite starts a temporary server on port 4315. It uses Chromium at `/usr/bin/chromium` or `CHROMIUM_PATH`. It exercises the sample profile, offline reloads, phone and desktop layouts, and simulated account, reminder, barcode and Gemini endpoints. The coach tests run the function handler with synthetic requests. Tests do not require production credentials.
+
+## Accounts and storage
+
+- The existing publishable Supabase configuration is in `cloud-config.js`. Leave existing accounts, policies and tables in place. No SQL migration or rerun of `setup.sql` is required.
+- A sign-in reads the current user's `nutriprep_records` row. A first edit creates the record if needed. Subsequent saves check the user ID and revision together. If another device has updated the row, export pending changes before reloading. There is no automatic conflict merge.
+- The sample is stored separately in this browser. Signing in never imports its entries. It is intended for practice on a private device. Cloud saves require a connection.
+- Profile → Account & Backup exports an unencrypted JSON file. Store it privately. Restore validates a NutriPrep backup, asks before replacing the current profile, and downloads the previous data first. Encrypted V14.1 exports must be unlocked with the original app.
+- Progress → Import accepts a JSON array or simple CSV with the columns in `health-import-example.csv`. Health imports update only the supplied fields on the specified dates. Body water is a percentage, independent of logged drinks.
+- Push scheduling uses the existing Sydney timezone and Supabase reminder tables. On iPhone, install the web app and grant notification permission. Calendar exports are also available. Voice dictation depends on browser speech support.
+
+## Gemini
+
+The existing `food-scan` function analyses photos only after the user selects Analyse photo. Review the portions and nutrition before adding the meal. Coach messages and a short recent history go to `fitness-coach`. A checkbox controls whether to include daily totals, goals, diet and workout focus. Sample guidance uses local rules and sample portions use prefilled values.
+
+The coach source is in `supabase/functions/fitness-coach/index.ts`. It verifies the bearer token with Supabase Auth, rejects anonymous accounts and uses the existing server-side `GEMINI_API_KEY` and optional `GEMINI_MODEL`. Its per-worker burst limit supplements provider quotas. Keep all service keys and Gemini credentials out of the browser and repository.
+
+The live functions allow the GitHub Pages origin. For sign-in by email or password reset, the intended return URL must be allowed in Supabase Auth. A temporary preview URL may fall back to the configured production site.
+
+Asset provenance and licenses are recorded in [assets/credits.txt](assets/credits.txt).

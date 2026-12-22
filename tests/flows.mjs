@@ -1,0 +1,325 @@
+import { chromium } from "playwright-core";
+import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
+import { spawn } from "node:child_process";
+import { once } from "node:events";
+const proc = spawn(process.execPath, ["preview.mjs"], {
+  env: { ...process.env, PORT: "4315" },
+});
+const address = "http://127.0.0.1:4315/";
+const executablePath =
+  process.env.CHROMIUM_PATH ||
+  (existsSync("/usr/bin/chromium") ? "/usr/bin/chromium" : undefined);
+let browser;
+try {
+  await Promise.race([
+    once(proc.stdout, "data"),
+    once(proc, "exit").then(() => {
+      throw Error("Preview server unavailable");
+    }),
+  ]);
+  browser = await chromium.launch({ executablePath });
+  const errors = [];
+  let p = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  function init() {
+    p.setDefaultTimeout(4500);
+    p.on("pageerror", (err) => errors.push(err.message));
+    p.on("dialog", (d) => d.accept());
+  }
+  init();
+  const btn = (name) => p.getByRole("button", { name, exact: true });
+  const click = async (name) => btn(name).first().click();
+  const field = (label) => p.getByLabel(label, { exact: true });
+  const nav = (t) => p.locator("nav").getByText(t, { exact: true }).click();
+  const text = (t) => p.getByText(t, { exact: true }).first().waitFor();
+  const modal = () => p.getByRole("dialog");
+  const record = () =>
+    p.evaluate(() =>
+      JSON.parse(localStorage.getItem("nutriprep:studio:sample:v23")),
+    );
+  await p.goto(address);
+  await text("1,240");
+  await click("AI Scan");
+  await click("Try sample portions");
+  await field("Chickpeas (g)").fill("75");
+  await click("Review & log");
+  assert.equal(await field("Calories (kcal)").inputValue(), "281");
+  await click("Close");
+  await p.route("https://world.openfoodfacts.org/**", (r) =>
+    r.fulfill({
+      json: {
+        product: {
+          product_name: "Test oats",
+          nutriments: { "energy-kcal_100g": 380, proteins_100g: 12 },
+        },
+      },
+    }),
+  );
+  await click("Log Food");
+  await click("Barcode");
+  await field("Product barcode").fill("1234567890123");
+  await click("Find product");
+  assert.equal(await field("Calories (kcal)").inputValue(), "380");
+  await click("Close");
+  console.log("PASS sample portions and mocked Open Food Facts lookup");
+  await click("Log Food");
+  await field("Food name").fill("Test porridge");
+  await field("Calories (kcal)").fill("210");
+  await field("Protein (g)").fill("20");
+  await field("Save as favourite").check();
+  await click("Add to diary");
+  await text("1,450");
+  await p.reload();
+  await text("1,450");
+  await p.getByText("Test porridge").click();
+  await field("Servings").fill("2");
+  await click("Save changes");
+  await text("1,660");
+  await p.getByText("Test porridge").click();
+  await click("Delete entry");
+  await text("1,240");
+  await nav("Food");
+  await click("Favourites");
+  await modal().getByText("Test porridge").click();
+  await click("Add to diary");
+  await click("Copy yesterday");
+  await click("Copy meals");
+  assert.equal(Object.values((await record()).meals).at(0).length, 8);
+  await click("Meal Plan");
+  await click("Generate day plan");
+  await click("Save & view grocery list");
+  await p.getByRole("checkbox").first().check();
+  assert.ok(
+    Object.values((await record()).groceries).some((x) =>
+      Object.values(x).includes(true),
+    ),
+  );
+  console.log(
+    "PASS diary add/edit/remove, persistence, favourites, copy and groceries",
+  );
+  await nav("Workout");
+  await p.getByText("Bench press", { exact: true }).click();
+  await modal()
+    .locator(".sequence img")
+    .last()
+    .evaluate((img) => img.decode());
+  await click("Close");
+  await click("Start Workout");
+  await click("Begin session");
+  await field("Weight (kg)").fill("37.5");
+  await click("Log set");
+  await click("Skip rest");
+  await click("Next");
+  await click("Previous");
+  await p.reload();
+  await nav("Workout");
+  await text("Set 1 · 37.5 kg × 10 reps");
+  await click("Swap exercise");
+  await modal().getByText("Push-up", { exact: true }).click();
+  await click("Log set");
+  await click("Finish workout");
+  await click("Save workout");
+  const latest = (await record()).studioSessions.at(-1);
+  assert.equal(latest.items[0].sets[0].weight, 37.5);
+  assert.equal(latest.items[1].name, "Push-up");
+  await click("My Plan");
+  await click("Change Plan");
+  await p
+    .getByRole("combobox", { name: "Training split" })
+    .selectOption("Upper / Lower");
+  await click("Save plan");
+  await click("Edit");
+  await field("Custom exercise").fill("Test movement");
+  await click("Add");
+  await click("Save exercises");
+  await text("Test movement");
+  console.log(
+    "PASS training, set timer, resume, swap, history and custom exercises",
+  );
+  await nav("Progress");
+  await click("Import");
+  await modal()
+    .locator("input[type=file]")
+    .setInputFiles("health-import-example.csv");
+  await modal().waitFor({ state: "hidden" });
+  assert.equal((await record()).health["2026-12-01"].weight, 63);
+  await click("Daily check-in");
+  await field("Steps").fill("7654");
+  await p
+    .getByRole("combobox", { name: "Stress (1 low – 5 high)" })
+    .selectOption("5");
+  await click("+ 250 ml");
+  await click("Save check-in");
+  await nav("Home");
+  await p.getByText(/7,654/).waitFor();
+  await p.getByText(/1\.75/).waitFor();
+  await p.locator(".coach-banner").click();
+  await field("Question").fill("Workout?");
+  await click("Send");
+  await p.locator(".assistant").waitFor();
+  await click("Close");
+  await nav("Profile");
+  await click("Settings");
+  await field("Name").fill("Test member");
+  await click("Save goals");
+  await text("Test member");
+  await p.getByText("Supplements", { exact: true }).click();
+  await p.getByText("Add supplement", { exact: true }).first().click();
+  await field("Name").fill("Vitamin");
+  await field("Label or prescribed dose").fill("one");
+  await field("Include in diary when taken").check();
+  await click("Add supplement");
+  await p.getByText("Vitamin · one").click();
+  assert.ok(
+    Object.values((await record()).meals)[0].some((m) => m.name === "Vitamin"),
+  );
+  await click("Close");
+  await p.getByText("Account & Backup").click();
+  const [file] = await Promise.all([
+    p.waitForEvent("download"),
+    click("Export backup"),
+  ]);
+  assert.match(file.suggestedFilename(), /nutriprep-.*json/);
+  await click("Close");
+  console.log(
+    "PASS check-in, local coach, profile, supplement diary and backup",
+  );
+  for (const width of [320, 375, 390, 740, 768, 1024, 1440]) {
+    await p.setViewportSize({ width, height: 840 });
+    for (const t of ["Home", "Food", "Workout", "Progress", "Profile"]) {
+      await nav(t);
+      assert.ok(
+        await p.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+        t + " overflow at " + width,
+      );
+    }
+  }
+  console.log("PASS all five tabs at seven viewport sizes");
+  await p.evaluate(() => navigator.serviceWorker.ready.then(() => true));
+  await p.context().setOffline(true);
+  await p.reload();
+  await p.locator(".welcome").waitFor();
+  console.log("PASS offline shell and sample data");
+  await p.context().close();
+  p = await browser.newPage({ serviceWorkers: "block" });
+  init();
+  const user = {
+    id: "d06ea3de-05ba-46ab-b6ff-cbc28858e521",
+    email: "test@example.invalid",
+    role: "authenticated",
+    app_metadata: {},
+    user_metadata: {},
+  };
+  const jwt =
+    "eyJhbGciOiJIUzI1NiJ9." +
+    Buffer.from(
+      JSON.stringify({
+        sub: user.id,
+        exp: Math.floor(Date.now() / 1000) + 3600,
+      }),
+    ).toString("base64url") +
+    ".c2ln";
+  let row = {
+      data: { settings: { name: "Original" }, meals: {}, extra: "preserved" },
+      revision: 5,
+    },
+    conflict = false,
+    context;
+  await p.route("https://*.supabase.co/**", async (r) => {
+    const req = r.request(),
+      url = new URL(req.url());
+    const json = (data, status = 200) => r.fulfill({ json: data, status });
+    if (url.pathname.endsWith("/token"))
+      return json({
+        access_token: jwt,
+        refresh_token: "test",
+        token_type: "bearer",
+        expires_in: 3600,
+        user,
+      });
+    if (url.pathname.endsWith("/user")) return json(user);
+    if (url.pathname.endsWith("/logout")) return json({});
+    if (url.pathname.endsWith("/nutriprep_records")) {
+      assert.equal(url.searchParams.get("user_id"), "eq." + user.id);
+      if (req.method() === "PATCH") {
+        assert.equal(url.searchParams.get("revision"), "eq." + row.revision);
+        if (conflict) return json([]);
+        row = req.postDataJSON();
+      }
+      return json([row]);
+    }
+    return json([]);
+  });
+  await p.route("**/fitness-coach", (r) => {
+    context = r.request().postDataJSON().context;
+    return r.fulfill({ json: { answer: "Coach test answer" } });
+  });
+  await p.route("**/food-scan", (r) =>
+    r.fulfill({
+      json: {
+        isFood: true,
+        mealName: "Photo meal",
+        items: [
+          {
+            name: "Rice",
+            grams: 100,
+            calories: 120,
+            protein: 2,
+            carbs: 25,
+            fat: 1,
+            fibre: 1,
+          },
+        ],
+      },
+    }),
+  );
+  await p.goto(address);
+  await click("Account");
+  await click("Sign in or create account");
+  await field("Email address").fill(user.email);
+  await field("Password").fill("fake-password");
+  await click("Sign in");
+  await p.getByText(/, Original/).waitFor();
+  await click("AI Scan");
+  await modal()
+    .locator("input[type=file]")
+    .last()
+    .setInputFiles("assets/rice.jpg");
+  await click("Analyse photo");
+  await field("Rice (g)").fill("150");
+  await click("Review & log");
+  assert.equal(await field("Calories (kcal)").inputValue(), "180");
+  await click("Add to diary");
+  await text("Saved to cloud");
+  assert.equal(row.revision, 6);
+  assert.equal(row.data.extra, "preserved");
+  assert.equal(Object.values(row.data.meals)[0][0].cal, 180);
+  await p.locator(".coach-banner").click();
+  await field("Question").fill("Check progress");
+  await click("Send");
+  await text("Coach test answer");
+  assert.equal(context, undefined);
+  await click("Close");
+  await click("Reminders");
+  await text("No reminders yet. Tap Add Reminder to create one.");
+  await click("+ Add Reminder");
+  await modal().getByLabel("Reminder name").fill("Test reminder");
+  await click("Save Reminder");
+  await p.locator("#npReminderForm").waitFor({ state: "hidden" });
+  await click("Close");
+  conflict = true;
+  await click("Log water");
+  await click("+ 250 ml");
+  await click("Save water");
+  await p.getByRole("alert").waitFor();
+  assert.equal(row.revision, 6);
+  console.log(
+    "PASS mocked sign-in, authenticated scan review, coach privacy and revision conflict",
+  );
+  assert.deepEqual(errors, []);
+} finally {
+  await browser?.close();
+  proc.kill();
+}

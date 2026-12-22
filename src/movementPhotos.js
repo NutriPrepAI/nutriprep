@@ -1,0 +1,72 @@
+export const movementPhotos = {
+  "Chest press": ["Machine_Bench_Press-0.jpg", "Machine_Bench_Press-1.jpg"],
+  "Dumbbell press": [
+    "Dumbbell_Bench_Press-0.jpg",
+    "Dumbbell_Bench_Press-1.jpg",
+  ],
+  "Push-up": ["Pushups-0.jpg", "Pushups-1.jpg"],
+  "Seated row": ["Seated_Cable_Rows-0.jpg", "Seated_Cable_Rows-1.jpg"],
+  "Dumbbell row": ["One-Arm_Dumbbell_Row-0.jpg", "One-Arm_Dumbbell_Row-1.jpg"],
+  "Lateral raise": ["Side_Lateral_Raise-0.jpg", "Side_Lateral_Raise-1.jpg"],
+  "Band lateral raise": [
+    "Lateral_Raise_-_With_Bands-0.jpg",
+    "Lateral_Raise_-_With_Bands-1.jpg",
+  ],
+  "Triceps pushdown": ["Triceps_Pushdown-0.jpg", "Triceps_Pushdown-1.jpg"],
+  "Dumbbell curl": ["Dumbbell_Bicep_Curl-0.jpg", "Dumbbell_Bicep_Curl-1.jpg"],
+  "Cable curl": [
+    "Standing_Biceps_Cable_Curl-0.jpg",
+    "Standing_Biceps_Cable_Curl-1.jpg",
+  ],
+  "Leg press": ["Leg_Press-0.jpg", "Leg_Press-1.jpg"],
+  "Goblet squat": ["Goblet_Squat-0.jpg", "Goblet_Squat-1.jpg"],
+  "Leg curl": ["Seated_Leg_Curl-0.jpg", "Seated_Leg_Curl-1.jpg"],
+  "Glute bridge": ["Butt_Lift_Bridge-0.jpg", "Butt_Lift_Bridge-1.jpg"],
+  Plank: ["Plank-0.jpg", "Plank-1.jpg"],
+  "Dead bug": ["Dead_Bug-0.jpg", "Dead_Bug-1.jpg"],
+  "Incline dumbbell press": [
+    "Incline_Dumbbell_Press-0.jpg",
+    "Incline_Dumbbell_Press-1.jpg",
+  ],
+  "Flat bench press": [
+    "Barbell_Bench_Press_-_Medium_Grip-0.jpg",
+    "Barbell_Bench_Press_-_Medium_Grip-1.jpg",
+  ],
+  "Decline bench press": [
+    "Decline_Barbell_Bench_Press-0.jpg",
+    "Decline_Barbell_Bench_Press-1.jpg",
+  ],
+  "Cable fly": ["Flat_Bench_Cable_Flyes-0.jpg", "Flat_Bench_Cable_Flyes-1.jpg"],
+  "Lat pulldown": [
+    "Wide-Grip_Lat_Pulldown-0.jpg",
+    "Wide-Grip_Lat_Pulldown-1.jpg",
+  ],
+  "Dumbbell shrug": ["Dumbbell_Shrug-0.jpg", "Dumbbell_Shrug-1.jpg"],
+  "Reverse fly": ["Reverse_Flyes-0.jpg", "Reverse_Flyes-1.jpg"],
+  "Shoulder press": [
+    "Dumbbell_Shoulder_Press-0.jpg",
+    "Dumbbell_Shoulder_Press-1.jpg",
+  ],
+  "Hammer curl": ["Hammer_Curls-0.jpg", "Hammer_Curls-1.jpg"],
+  "Overhead triceps extension": [
+    "Standing_Dumbbell_Triceps_Extension-0.jpg",
+    "Standing_Dumbbell_Triceps_Extension-1.jpg",
+  ],
+  "Leg extension": ["Leg_Extensions-0.jpg", "Leg_Extensions-1.jpg"],
+  "Hip thrust": ["Barbell_Hip_Thrust-0.jpg", "Barbell_Hip_Thrust-1.jpg"],
+  "Hip abduction": ["Thigh_Abductor-0.jpg", "Thigh_Abductor-1.jpg"],
+  "Seated calf raise": ["Seated_Calf_Raise-0.jpg", "Seated_Calf_Raise-1.jpg"],
+  "Cable crunch": ["Cable_Crunch-0.jpg", "Cable_Crunch-1.jpg"],
+  Cycling: ["Bicycling_Stationary-0.jpg", "Bicycling_Stationary-1.jpg"],
+  "Bench press": [
+    "Barbell_Bench_Press_-_Medium_Grip-0.jpg",
+    "Barbell_Bench_Press_-_Medium_Grip-1.jpg",
+  ],
+  Squat: ["Barbell_Squat-0.jpg", "Barbell_Squat-1.jpg"],
+  "Bicep curl": ["Dumbbell_Bicep_Curl-0.jpg", "Dumbbell_Bicep_Curl-1.jpg"],
+  "Pull-up": ["Pullups-0.jpg", "Pullups-1.jpg"],
+  "Close-grip push-up": [
+    "Push-Ups_-_Close_Triceps_Position-0.jpg",
+    "Push-Ups_-_Close_Triceps_Position-1.jpg",
+  ],
+};
