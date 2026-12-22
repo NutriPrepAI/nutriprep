@@ -443,7 +443,7 @@ function Studio({ account, status, exit }) {
               Sample profile · Sign in
             </button>
           )}
-          <span>NutriPrep by Subodh · V23</span>
+          <span>NutriPrep · V23</span>
         </footer>
       </main>
       {modal &&
