@@ -44,6 +44,38 @@ try {
   });
   await p.goto(address);
   await text("1,240");
+  await p.setViewportSize({ width: 1280, height: 860 });
+  const today = await field("Diary date").inputValue();
+  await click("Previous day");
+  await text("Your daily overview");
+  const previous = await field("Diary date").inputValue();
+  assert.notEqual(previous, today);
+  await click("Next day");
+  assert.equal(await field("Diary date").inputValue(), today);
+  await p.setViewportSize({ width: 390, height: 844 });
+  await field("Diary date").fill(previous);
+  await text("Your daily overview");
+  await p.locator(".stat").filter({ hasText: "Steps" }).click();
+  await field("Daily step total").fill("0");
+  await click("Save steps");
+  const healthRecord = await record();
+  assert.equal(healthRecord.steps[previous], 0);
+  assert.equal(healthRecord.health[previous].steps, 0);
+  assert.equal(healthRecord.steps[today], 6450);
+  assert.equal(healthRecord.studioWater[previous], undefined);
+  await nav("Home");
+  await nav("Progress");
+  await p.getByRole("combobox", { name: "Metric" }).selectOption("Steps");
+  const average =
+    Math.round(
+      (Object.values(healthRecord.steps).reduce((a, b) => a + b, 0) * 10) / 7,
+    ) / 10;
+  await text(average + " steps · Average on logged days");
+  await nav("Home");
+  await text("1,240");
+  console.log(
+    "PASS dashboard dates, isolated daily steps and logged zero in trends",
+  );
   await click("AI Scan");
   await click("Try sample portions");
   await field("Chickpeas (g)").fill("75");

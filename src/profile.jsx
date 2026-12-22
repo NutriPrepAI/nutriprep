@@ -61,6 +61,7 @@ const titles = {
   checkin: "Health & Recovery",
   account: "Account & Backup",
   water: "Log Water",
+  steps: "Log steps",
 };
 function weightAt(s, date) {
   return (
@@ -177,23 +178,30 @@ export function Progress() {
   const dates = Array.from({ length: period === "7 days" ? 7 : 30 }, (_, i) =>
     delta(date, -i),
   ).reverse();
-  const values = dates.map(
-    (d) =>
-      ({
-        Calories: total(s.meals[d]).cal,
-        Protein: total(s.meals[d]).protein,
-        Weight: s.weights[d],
-        Steps: s.steps[d],
-        Water: water(s, d),
-        Sleep: s.habits[d]?.sleep,
-      })[metric],
-  );
+  const values = dates.map((d) => {
+    if (metric === "Steps") return s.steps[d];
+    if (metric === "Weight") return s.weights[d];
+    if (metric === "Sleep") return s.habits[d]?.sleep;
+    if (metric === "Water")
+      return s.studioWater[d] != null || s.habits[d]?.water != null
+        ? water(s, d)
+        : undefined;
+    if (!s.meals[d]?.length) return undefined;
+    return total(s.meals[d])[metric === "Calories" ? "cal" : "protein"];
+  });
   const max = Math.max(1, ...values.map((v) => v || 0)),
     unit =
-      { Calories: "kcal", Protein: "g", Weight: "kg", Water: "ml", Sleep: "h" }[
-        metric
-      ] || "";
-  const entries = values.filter((v) => v > 0),
+      {
+        Calories: "kcal",
+        Protein: "g",
+        Weight: "kg",
+        Steps: "steps",
+        Water: "ml",
+        Sleep: "h",
+      }[metric] || "";
+  const entries = values.filter(
+      (v) => v != null && v !== "" && Number.isFinite(+v),
+    ),
     avg = entries.length
       ? round(entries.reduce((a, b) => a + +b, 0) / entries.length)
       : 0;
@@ -231,14 +239,24 @@ export function Progress() {
               onChange={(e) => setMetric(e.target.value)}
             />
             <b>
-              {avg} {unit} · Average on logged days
+              {entries.length
+                ? avg + " " + unit + " · Average on logged days"
+                : "No entries for this period"}
             </b>
             <div className="chart">
               {dates.map((d, i) => (
                 <button
-                  aria-label={d + " " + (values[i] || 0) + " " + unit}
+                  aria-label={
+                    d +
+                    " " +
+                    (values[i] == null ? "Unlogged" : values[i] + " " + unit)
+                  }
                   key={d}
-                  title={d + " · " + (values[i] || 0) + " " + unit}
+                  title={
+                    d +
+                    " · " +
+                    (values[i] == null ? "Unlogged" : values[i] + " " + unit)
+                  }
                   onClick={() => setDate(d)}
                 >
                   <span
@@ -489,6 +507,45 @@ function Goals() {
       </div>
       <Button className="primary" type="submit">
         Save goals
+      </Button>
+    </form>
+  );
+}
+function Steps() {
+  const { s, cfg, date, change, dismiss } = useApp();
+  const [count, setCount] = useState(s.steps[date] ?? "");
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        change(
+          (d) => applyHealth(d, [[date, { steps: Number(count) }]]),
+          "Steps saved",
+        );
+        dismiss();
+      }}
+    >
+      <div className="spread">
+        <b>{formatDay(date)}</b>
+        <small>Goal · {number(cfg.stepGoal)} steps</small>
+      </div>
+      <Field
+        label="Daily step total"
+        type="number"
+        inputMode="numeric"
+        min="0"
+        max="200000"
+        step="1"
+        required
+        value={count}
+        onChange={(e) => setCount(e.target.value)}
+      />
+      <small>
+        Enter the total from your phone or watch. This replaces the step count
+        for this day. Use Progress → Import for multiple days.
+      </small>
+      <Button className="primary" type="submit">
+        Save steps
       </Button>
     </form>
   );
@@ -825,6 +882,7 @@ export function ProfileDialog() {
     goals: <Goals />,
     checkin: <CheckIn />,
     water: <CheckIn />,
+    steps: <Steps />,
     supps: <Supplements />,
     reminders: <Reminders />,
   };

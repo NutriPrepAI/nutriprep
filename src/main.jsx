@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import {
   localDay,
+  formatDay,
   demo,
   defaults,
   water,
@@ -623,7 +624,16 @@ function Home() {
               <button
                 key={name}
                 className={"stat " + c}
-                onClick={() => open({ id: "checkin", focus: name })}
+                onClick={() =>
+                  open({
+                    id:
+                      name === "Steps"
+                        ? "steps"
+                        : name === "Water"
+                          ? "water"
+                          : "checkin",
+                  })
+                }
               >
                 <span>
                   <Icon />

@@ -165,3 +165,17 @@ test("backups retain current history and reject malformed sessions", () => {
   data.studioActive = { items: [{}] };
   assert.throws(() => backup(JSON.stringify(data)));
 });
+
+test("restore rejects unusable active sessions and broken custom plans before a replacement", () => {
+  const data = demo();
+  const item = { name: "Bench press", sets: [{ weight: 10, reps: 8 }] };
+  data.studioActive = { items: [item], index: 0 };
+  assert.deepEqual(backup(JSON.stringify(data)), data);
+  data.studioActive.index = 1;
+  assert.throws(() => backup(JSON.stringify(data)));
+  data.studioActive = { items: [], index: 0 };
+  assert.throws(() => backup(JSON.stringify(data)));
+  delete data.studioActive;
+  data.studioTraining.custom[2] = [null];
+  assert.throws(() => backup(JSON.stringify(data)));
+});

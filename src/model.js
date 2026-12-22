@@ -115,12 +115,34 @@ export function backup(raw) {
     (a) =>
       !Array.isArray(a.items) ||
       a.items.some(
-        (it) => typeof it?.name !== "string" || !Array.isArray(it.sets),
+        (it) =>
+          typeof it?.name !== "string" ||
+          !Array.isArray(it.sets) ||
+          it.sets.some(
+            (set) =>
+              !set ||
+              typeof set !== "object" ||
+              !Number.isFinite(+set.reps) ||
+              !Number.isFinite(+(set.weight ?? 0)),
+          ),
       ),
   );
   if (
     invalidSessions ||
-    s.work.some((w) => !Array.isArray(w?.entries)) ||
+    [s.studioActive, s.activeTraining].some(
+      (a) => a != null && (!Number.isInteger(a.index) || !a.items?.[a.index]),
+    ) ||
+    s.work.some(
+      (w) =>
+        !Array.isArray(w?.entries) ||
+        w.entries.some((entry) => typeof entry?.name !== "string"),
+    ) ||
+    s.studioFavourites.some((m) => typeof m?.name !== "string") ||
+    Object.values(s.studioTraining.custom).some(
+      (items) =>
+        !Array.isArray(items) ||
+        items.some((x) => typeof x !== "string" && typeof x?.name !== "string"),
+    ) ||
     s.dailyPlans.some(
       (p) =>
         !Array.isArray(p?.items) ||

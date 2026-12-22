@@ -24,6 +24,10 @@ Each built-in movement maps to a local clip in `src/exerciseDemos.js`. Custom ex
 
 [Exercise video credits and licenses](assets/videos/CREDITS.md) include the original recordings and the terms for their adapted clips and posters.
 
+## Release archive
+
+Run `npm run release` with the Info-ZIP `zip` command installed to create `release/NutriPrep-V23.zip`. It contains the sign-in-first static site, exercise videos and license files. The preview proxy, server-side code, tests and legacy pages are excluded. Serve the extracted contents at the configured HTTPS origin, keeping the directory layout intact. Opening the HTML from the filesystem does not support the app's modules or service worker.
+
 ## Verification
 
 ```sh

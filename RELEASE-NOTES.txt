@@ -1,5 +1,9 @@
-NutriPrep Studio V20 — release candidate 1
-Consolidated repository snapshot plus Stage 2 changes and supplement product image lookup. Existing cloud configuration, authentication, notification scripts and service worker push handlers retained. Barcode scanner restored from previously supplied fixed file.
-Checks: JavaScript syntax (including inline scripts) and service worker cache file existence passed. Browser smoke test blocked by environment browser policy. No live account, camera or notification tests performed.
-Outstanding: licensed meal photographs, male/female exercise demonstrations, individually reviewed tutorial URLs, supplement nutrition diary integration and production security review. Supplement images depend on Open Food Facts availability. Existing calendar export remains alongside push reminder management.
-Do not overwrite the live repository before backing it up and testing. No database migration required by this package. Do not run setup.sql again for existing accounts.
+NutriPrep by Subodh · V23
+
+The mobile and desktop app includes a food diary, portion review, barcode lookup, meal plans, grocery lists, workout logging, progress charts, recovery check-ins, reminders and a Gemini coach. All 45 built-in exercise entries have in-app videos with speed and loop controls. Exercise credits are in assets/videos/CREDITS.md.
+
+Select a day from Home to review it. Tap Steps under Daily Activity to save a daily total from a phone or watch. Import multiple days from Progress using the included CSV format. Step totals are entered or imported manually. A recorded zero counts in the average. Missing values do not.
+
+The production build opens sign-in first. Explore sample profile uses separate browser storage. The private development preview opens that sample by default. Video playback, cloud saves and live AI require connectivity. Written exercise guides and the sample profile are available after the app has cached successfully.
+
+The site uses the existing Supabase project and the food-scan, fitness-coach and send-push functions. No database setup, data import or migration is required for existing users. Serve the release files over HTTPS at the configured GitHub Pages origin. Other origins require appropriate function CORS and authentication redirect configuration.

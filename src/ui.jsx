@@ -142,17 +142,26 @@ export function DatePicker() {
       </button>
       <label>
         <CalendarDays />
-        {date === localDay() ? "Today, " : ""}
-        {formatDay(
-          date,
-          date === localDay() ? { day: "numeric", month: "short" } : undefined,
-        )}
+        <span>
+          {date === localDay() ? "Today, " : ""}
+          {formatDay(
+            date,
+            date === localDay()
+              ? { day: "numeric", month: "short" }
+              : undefined,
+          )}
+        </span>
         <input
           type="date"
           aria-label="Diary date"
           value={date}
           onChange={(e) => e.target.value && setDate(e.target.value)}
-          onClick={(e) => e.target.showPicker?.()}
+          onClick={(e) => {
+            // Embedded previews may only allow the native input to handle the tap.
+            try {
+              e.currentTarget.showPicker?.();
+            } catch {}
+          }}
         />
       </label>
       <button aria-label="Next day" onClick={() => setDate(delta(date, 1))}>

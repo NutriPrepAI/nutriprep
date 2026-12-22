@@ -379,6 +379,10 @@ nav button[aria-current] svg {
 .date-bar label svg {
   color: var(--accent);
 }
+.date-bar label:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
 .date-bar input,
 .file input {
   position: absolute;
@@ -1509,7 +1513,17 @@ dialog::backdrop {
     margin-bottom: 18px;
   }
   .welcome .date-bar {
+    width: 42px;
+    height: 42px;
+    flex: none;
+  }
+  .welcome .date-bar button,
+  .welcome .date-bar label span {
     display: none;
+  }
+  .welcome .date-bar label svg {
+    width: 19px;
+    height: 19px;
   }
   .date-bar {
     height: 39px;
