@@ -3,6 +3,7 @@ import {
   Upload,
   HeartPulse,
   Activity,
+  ArrowUpRight,
   ChevronRight,
   Check,
 } from "lucide-react";
@@ -10,6 +11,60 @@ import { Button, useApp, Message, Field } from "./ui";
 import { reviewActivities, saveActivities } from "./activityImports";
 import { invoke } from "./cloud";
 import { startStrava, readStrava } from "./strava";
+
+function StravaLogin({ compact = false }) {
+  return (
+    <a
+      href="https://www.strava.com/login"
+      target="_blank"
+      rel="noopener noreferrer"
+      className={compact ? "strava-entry" : "btn strava-connect"}
+      aria-label="Log in to Strava"
+    >
+      {compact && <Activity />}
+      <span>Log in to Strava{compact && <small>Opens strava.com</small>}</span>
+      <ArrowUpRight aria-hidden="true" />
+    </a>
+  );
+}
+export function StravaShortcut() {
+  const { user, open, status } = useApp();
+  function show() {
+    open({
+      id: "connections",
+      stravaFirst: true,
+      autoConnect: !!user && status === "saved",
+    });
+  }
+  return (
+    <div className="strava-shortcut">
+      {user ? (
+        <button
+          className="strava-entry"
+          aria-label="Connect with Strava"
+          onClick={show}
+        >
+          <Activity />
+          <span>
+            Connect with Strava<small>Review recent workouts</small>
+          </span>
+          <ChevronRight />
+        </button>
+      ) : (
+        <>
+          <StravaLogin compact />
+          <button
+            className="link"
+            aria-label="Strava import options"
+            onClick={show}
+          >
+            Import <ChevronRight />
+          </button>
+        </>
+      )}
+    </div>
+  );
+}
 
 function Review({ data, reset }) {
   const { s, change, dismiss, user } = useApp();
@@ -297,7 +352,7 @@ function StravaSetup() {
             <code>STRAVA_CLIENT_ID</code>
             <code>STRAVA_CLIENT_SECRET</code>
           </li>
-          <li>Return here and select Connect with Strava.</li>
+          <li>Return here and select Retry connection.</li>
         </ol>
       </details>
     </div>
@@ -430,37 +485,48 @@ export function Connections() {
       <small>ZIP or XML · Your file stays on this device.</small>
     </div>
   );
+  const needsSetup = error?.code === "STRAVA_SETUP_REQUIRED";
   const strava = (
     <div className="adapt-summary strava-panel">
       <h3>
         <Activity /> Strava
       </h3>
-      <p>
-        Read up to 200 activities from the last 90 days, excluding private
-        activities and routes.
-      </p>
+      {(!user || needsSetup) && (
+        <>
+          <StravaLogin />
+          <small>
+            Opens Strava in a new tab. Logging in alone won’t share your
+            activities.
+          </small>
+        </>
+      )}
+      {needsSetup ? (
+        <StravaSetup />
+      ) : (
+        <p>
+          {user
+            ? "Approve read-only access on Strava, then choose workouts from the last 90 days."
+            : "To import recent workouts, sign in to NutriPrep and approve access on Strava."}
+        </p>
+      )}
       <Button
-        className="strava-connect"
+        className={user && !needsSetup ? "strava-connect" : ""}
         disabled={status !== "saved"}
         onClick={() => (user ? connect() : exit("strava"))}
       >
-        {user ? "Connect with Strava" : "Sign in to connect Strava"}{" "}
+        {needsSetup
+          ? "Retry connection"
+          : user
+            ? "Connect with Strava"
+            : "Sign in to NutriPrep"}{" "}
         <ChevronRight />
       </Button>
       {status !== "saved" && (
         <small>Save your latest changes before connecting.</small>
       )}
-      {!user && (
-        <small>
-          Sign in to NutriPrep first, then approve access on Strava.
-        </small>
+      {error?.provider === "Strava" && !needsSetup && (
+        <Message>{error.message}</Message>
       )}
-      {error?.provider === "Strava" &&
-        (error.code === "STRAVA_SETUP_REQUIRED" ? (
-          <StravaSetup />
-        ) : (
-          <Message>{error.message}</Message>
-        ))}
       <div className="file-alternative">Or use a file</div>
       <label className="file btn">
         <Upload />
@@ -487,7 +553,7 @@ export function Connections() {
   return (
     <div className="stack connections">
       {stravaFirst ? strava : apple}
-      {stravaFirst ? apple : strava}
+      {!modal.stravaFirst && (stravaFirst ? apple : strava)}
       <small>
         {user
           ? "Review before importing."

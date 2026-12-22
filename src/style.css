@@ -2559,3 +2559,211 @@ dialog:has(.exercise-guide) {
     padding-inline: 4px;
   }
 }
+.strava-shortcut {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: linear-gradient(110deg, #322323, #132233 65%);
+  border: 1px solid #57392e;
+  border-radius: 16px;
+  padding: 0 14px;
+  margin-bottom: var(--gap);
+}
+.strava-entry {
+  color: #fff;
+  flex: 1;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 12px 0;
+  font-size: 15px;
+  font-weight: 650;
+  text-align: left;
+}
+.strava-entry small {
+  font-size: 12px;
+  margin-top: 3px;
+}
+.strava-entry > svg:first-child {
+  color: #ff7e45;
+  width: 36px;
+  height: 36px;
+  padding: 7px;
+  border-radius: 11px;
+  background: #593122;
+}
+.strava-entry > svg:last-child {
+  color: #ff945f;
+  width: 17px;
+}
+button.strava-entry > svg:last-child {
+  margin-left: auto;
+}
+.strava-shortcut .link {
+  color: #ffac83;
+  min-height: 44px;
+}
+.steps-card,
+.walk-hero {
+  background:
+    radial-gradient(ellipse at 77% -80%, #11534999, transparent 75%),
+    linear-gradient(112deg, #0e2c35, #0e2134 80%);
+  border: 1px solid #18505b;
+  border-radius: 19px;
+  padding: 16px 19px;
+  margin-bottom: var(--gap);
+  display: grid;
+  gap: 13px;
+}
+.steps-card .spread {
+  gap: 10px;
+}
+.steps-card .inline {
+  gap: 13px;
+}
+.steps-details {
+  text-align: left;
+}
+.widget-instructions {
+  padding: 0;
+  color: var(--accent);
+  font-size: 14px;
+}
+.widget-instructions b {
+  color: white;
+}
+.step-ring {
+  background: conic-gradient(#50f0bc var(--steps), #254451 0);
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  flex: none;
+  color: #51edbf;
+  border-radius: 50%;
+}
+.step-ring svg {
+  background: #0c2832;
+  width: 40px;
+  height: 40px;
+  padding: 9px;
+  border-radius: 50%;
+}
+.steps-card b {
+  font-size: 22px;
+  font-variant-numeric: tabular-nums;
+}
+.steps-card b span {
+  font-size: 14px;
+  color: #c1d9e2;
+}
+.steps-card small {
+  color: #adcbd5;
+}
+.steps-card .walk-start {
+  color: #09283a;
+  background: #5aefc4;
+  border: 0;
+}
+.walk-start svg {
+  fill: currentColor;
+  width: 15px;
+}
+.walk-state {
+  padding: 5px 12px;
+  border-radius: 20px;
+  background: #374554;
+  color: #e1edf7;
+  font-size: 13px;
+}
+.walk-state.live {
+  color: #66ffd3;
+  background: #0f3d39;
+}
+.walk-state.live::before {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  background: currentColor;
+  border-radius: 50%;
+  margin-right: 6px;
+}
+.walk-stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  border-block: 1px solid #224253;
+  padding-block: 12px;
+  text-align: center;
+}
+.walk-stats b {
+  font-size: clamp(16px, 4vw, 21px);
+}
+.walk-hero {
+  justify-items: center;
+  text-align: center;
+  margin: 0;
+  padding: 22px;
+}
+.walk-hero b {
+  font-size: 18px;
+}
+.walk-hero p {
+  font-size: 14px;
+}
+.walk-hero svg {
+  color: #5aefc4;
+  height: 52px;
+  width: 52px;
+  border-radius: 50%;
+  padding: 13px;
+  background: #163f49;
+}
+.walk-intro .tabs {
+  width: 100%;
+  margin: 0;
+}
+.history-filter .tabs {
+  flex-wrap: wrap;
+}
+@media (max-width: 600px) {
+  .steps-card {
+    padding: 12px 14px;
+    border-radius: 16px;
+  }
+  .steps-card .walk-start {
+    padding: 0 13px;
+  }
+  .steps-card .inline {
+    gap: 9px;
+  }
+  .steps-card .inline b {
+    font-size: 19px;
+  }
+}
+@media (max-width: 370px) {
+  .steps-card {
+    padding: 10px;
+  }
+  .steps-card .walk-start {
+    padding: 0 9px;
+  }
+  .steps-card .walk-start svg {
+    display: none;
+  }
+  .steps-card .inline b span {
+    font-size: 12px;
+  }
+  .steps-card .inline small {
+    font-size: 11px;
+  }
+  .step-ring {
+    width: 40px;
+    height: 40px;
+  }
+  .step-ring svg {
+    width: 34px;
+    height: 34px;
+  }
+}

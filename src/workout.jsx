@@ -46,6 +46,8 @@ import {
 import { DemoIcon, ExerciseGuide, exercisePoster } from "./exerciseGuide";
 import { warm } from "./catalog";
 import { allWorkouts } from "./activityImports";
+import { StravaShortcut } from "./connections";
+import { clock, walkPace } from "./walk";
 import { Adjustments, AdjustButton, PlanGuidance } from "./adjustments";
 import { preferences, tailoredPool, unitFor } from "./adaptations";
 const groupNames = [...new Set(movements.map((x) => x.group))];
@@ -267,7 +269,7 @@ function HistoryList() {
   const { s, open } = useApp();
   const [source, setSource] = useState("All");
   const [shown, setShown] = useState(40);
-  const imported = s.importedWorkouts || [];
+  const imported = [...(s.importedWorkouts || []), ...(s.studioWalks || [])];
   const sources = [...new Set(imported.map((w) => w.source))].sort();
   const records = (
     source === "All"
@@ -292,6 +294,7 @@ function HistoryList() {
       >
         Training History
       </SectionTitle>
+      <StravaShortcut />
       {!!sources.length && (
         <div className="history-filter">
           <Tabs
@@ -331,13 +334,24 @@ function HistoryList() {
           return (
             <div className="imported-session" key={i}>
               <b>
-                {w.day} · {sessionDay(w)} · {w.minutes} min
+                {w.day} · {sessionDay(w)} ·{" "}
+                {w.source === "NutriPrep"
+                  ? clock(w.seconds)
+                  : w.minutes + " min"}
               </b>
               <small>
                 <span className={w.source === "Strava" ? "strava-source" : ""}>
                   {w.source}
                 </span>
                 {w.distanceKm > 0 && <> · {w.distanceKm} km</>}
+                {w.source === "NutriPrep" && (
+                  <>
+                    {w.steps > 0 && <> · {w.steps.toLocaleString()} steps</>}
+                    {w.distanceKm >= 0.01 && (
+                      <> · {walkPace(w.seconds, w.distanceKm)} /km</>
+                    )}
+                  </>
+                )}
               </small>
             </div>
           );

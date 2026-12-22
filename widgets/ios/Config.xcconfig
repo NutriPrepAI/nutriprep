@@ -1,0 +1,5 @@
+// Use a unique reverse-DNS ID registered to your developer team.
+NP_BUNDLE_ID = ai.nutriprep.steps
+NP_GROUP = group.$(NP_BUNDLE_ID)
+NP_HOST = nutriprepai.github.io
+NP_PATH = /nutriprep/

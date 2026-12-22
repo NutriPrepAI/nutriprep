@@ -1,3 +1,4 @@
+import { verifyWalk } from "./walk.mjs";
 import { verifyPlayback } from "./playback.mjs";
 import { chromium } from "playwright-core";
 import assert from "node:assert/strict";
@@ -20,6 +21,7 @@ try {
     }),
   ]);
   browser = await chromium.launch({ executablePath });
+  await verifyWalk(browser, address);
   const errors = [];
   let p = await browser.newPage({ viewport: { width: 390, height: 844 } });
   function init() {
@@ -231,7 +233,8 @@ try {
   await click("+ 250 ml");
   await click("Save check-in");
   await nav("Home");
-  await p.getByText(/7,654/).waitFor();
+  await p.locator(".stat").getByText(/7,654/).waitFor();
+  await p.locator(".steps-card").getByText(/7,654/).waitFor();
   await p.getByText(/1\.75/).waitFor();
   await p.locator(".coach-banner").click();
   await field("Question").fill("Workout?");
@@ -547,6 +550,28 @@ try {
   console.log(
     "PASS Apple Health ZIP import, device selection, explicit save, duplicate protection and workout history",
   );
+  await p.context().route("https://www.strava.com/login", (route) =>
+    route.fulfill({
+      contentType: "text/html",
+      body: "<title>Test Strava login</title>",
+    }),
+  );
+  const popup = p.context().waitForEvent("page");
+  await p.getByRole("link", { name: "Log in to Strava" }).click();
+  const login = await popup;
+  await login.waitForLoadState();
+  assert.equal(login.url(), "https://www.strava.com/login");
+  assert.equal(await login.evaluate(() => window.opener), null);
+  await login.close();
+  await click("Strava import options");
+  assert.equal(
+    await modal()
+      .getByRole("link", { name: "Log in to Strava" })
+      .getAttribute("href"),
+    "https://www.strava.com/login",
+  );
+  await click("Close");
+  console.log("PASS direct Strava login opens separately from workout imports");
   await p.goto(address + "?view=strava");
   const stravaCSV =
     "Activity ID,Activity Date,Activity Type,Elapsed Time,Distance (m),Activity Name\n" +
@@ -719,7 +744,7 @@ try {
     { times: 1 },
   );
   await p.goto(address + "?view=strava");
-  await click("Sign in to connect Strava");
+  await click("Sign in to NutriPrep");
   await text("Sign in to NutriPrep to continue to Strava.");
   await field("Email address").fill(user.email);
   await field("Password").fill("fake-password");
@@ -851,7 +876,6 @@ try {
     await route.fulfill({ status: 302, headers: { location: redirect.href } });
   });
   await nav("Progress");
-  await p.getByText("Connect apps", { exact: true }).click();
   await click("Connect with Strava");
   await text("Review Strava import");
   assert.equal(reads, 1);

@@ -2,6 +2,15 @@ import { createClient } from "@supabase/supabase-js";
 import { stravaCallback } from "./strava";
 import { writer } from "./store";
 import { normalise } from "./model";
+import { widgetReading } from "./walk";
+let phoneReading = widgetReading(location.hash);
+if (phoneReading)
+  history.replaceState(null, "", location.pathname + location.search);
+export function takePhoneReading() {
+  const value = phoneReading;
+  phoneReading = null;
+  return value;
+}
 // Remove Strava's temporary code before Supabase inspects authentication URLs.
 let returned = stravaCallback(new URL(location.href));
 export function takeStravaCallback() {

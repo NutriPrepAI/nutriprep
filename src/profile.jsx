@@ -20,6 +20,7 @@ import {
   Trash2,
   ChartNoAxesColumn,
   ImagePlus,
+  Footprints,
 } from "lucide-react";
 import {
   useApp,
@@ -52,7 +53,7 @@ import {
   diets,
   sessionDay,
 } from "./model";
-import { Connections } from "./connections";
+import { Connections, StravaShortcut } from "./connections";
 import { allWorkouts } from "./activityImports";
 import { parseHealth, health, applyHealth } from "./health";
 import { client } from "./cloud";
@@ -222,6 +223,7 @@ export function Progress() {
       <PageTop title="Progress">
         <DatePicker />
       </PageTop>
+      <StravaShortcut />
       <div className="columns">
         <div className="stack">
           <section className="card stack">
@@ -541,8 +543,10 @@ function Goals() {
   );
 }
 function Steps() {
-  const { s, cfg, date, change, dismiss } = useApp();
-  const [count, setCount] = useState(s.steps[date] ?? "");
+  const { s, cfg, date, change, dismiss, modal, open, tracker, user } =
+    useApp();
+  const { reading } = modal;
+  const [count, setCount] = useState(reading?.count ?? s.steps[date] ?? "");
   return (
     <form
       onSubmit={(e) => {
@@ -558,6 +562,22 @@ function Steps() {
         <b>{formatDay(date)}</b>
         <small>Goal · {number(cfg.stepGoal)} steps</small>
       </div>
+      {date === localDay() && !tracker.walk && !reading && (
+        <Button icon={Footprints} onClick={() => open({ id: "walk" })}>
+          Start Walk
+        </Button>
+      )}
+      {reading && (
+        <Message>
+          {reading.error ||
+            "Phone reading · " +
+              number(reading.count) +
+              " steps. Saving replaces " +
+              number(s.steps[date] ?? 0) +
+              " steps in " +
+              (user ? "your account." : "this sample profile.")}
+        </Message>
+      )}
       <Field
         label="Daily step total"
         type="number"
@@ -576,6 +596,27 @@ function Steps() {
       <Button className="primary" type="submit">
         Save steps
       </Button>
+      <details className="widget-instructions">
+        <summary>Add a Home Screen widget</summary>
+        <p>
+          Install the NutriPrep Steps companion first. The web app icon opens
+          this dashboard.
+        </p>
+        <p>
+          <b>iPhone</b> · In the signed companion, connect Apple Health. Touch
+          and hold the Home Screen, choose Edit → Add Widget, then search for
+          NutriPrep Steps.
+        </p>
+        <p>
+          <b>Android</b> · Open the companion, allow physical activity, then
+          choose Start counting → Add to Home screen. You can also long-press
+          the Home screen and choose Widgets.
+        </p>
+        <p>
+          Choose Review in NutriPrep to bring a daily total here. Save it only
+          if you want to replace your existing total.
+        </p>
+      </details>
     </form>
   );
 }

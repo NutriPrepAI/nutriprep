@@ -71,6 +71,7 @@ export function normalise(record) {
     "work",
     "studioSessions",
     "importedWorkouts",
+    "studioWalks",
     "dailyPlans",
     "progressPhotos",
   ]) {
@@ -149,6 +150,24 @@ export function backup(raw) {
   if (
     invalidSessions ||
     invalidWorkouts ||
+    s.studioWalks.some(
+      (w) =>
+        !w ||
+        w.source !== "NutriPrep" ||
+        w.day !== "Walk" ||
+        !Number.isFinite(Date.parse(w.date)) ||
+        badDay(w.localDate) ||
+        !Number.isInteger(w.steps) ||
+        w.steps < 0 ||
+        w.steps > 200000 ||
+        !Number.isFinite(w.seconds) ||
+        w.seconds < 1 ||
+        !Number.isFinite(w.minutes) ||
+        w.minutes <= 0 ||
+        !Number.isFinite(w.distanceKm) ||
+        w.distanceKm < 0 ||
+        w.distanceKm > 500,
+    ) ||
     s.importedWorkouts.some(
       (w) =>
         !w ||

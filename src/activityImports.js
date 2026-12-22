@@ -3,6 +3,7 @@ import { sessionDay } from "./model.js";
 export const allWorkouts = (s) => [
   ...s.studioSessions,
   ...s.work,
+  ...(s.studioWalks || []),
   ...(s.importedWorkouts || []),
 ];
 

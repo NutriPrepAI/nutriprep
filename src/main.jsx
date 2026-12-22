@@ -32,6 +32,7 @@ import {
 } from "./model";
 import {
   takeStravaCallback,
+  takePhoneReading,
   client,
   redirect,
   loadCloud,
@@ -57,6 +58,7 @@ import { Food, FoodDialog, MealRows } from "./food";
 import { Workout, WorkoutDialog, WorkoutHero } from "./workout";
 import { Profile, Progress, ProfileDialog } from "./profile";
 import { Coach } from "./coach";
+import { StepCard, useWalk, WalkDialog } from "./walkTracker";
 
 const nav = {
   Home: House,
@@ -303,6 +305,8 @@ function Studio({ account, status, exit }) {
   const [s, set] = useState(account.data),
     state = useRef(s);
   const [callback] = useState(takeStravaCallback);
+  const [reading] = useState(takePhoneReading);
+  const tracker = useWalk(user);
   const view =
     callback || account.connectStrava
       ? "strava"
@@ -326,13 +330,17 @@ function Studio({ account, status, exit }) {
             stravaFirst: view === "strava",
             autoConnect: account.connectStrava,
           }
-        : user && !Object.keys(s.settings).length
-          ? { id: "goals" }
-          : view === "pairs"
-            ? { id: "plan", pairs: true }
-            : view === "adapt" || view === "plan" || view === "food-text"
-              ? { id: view }
-              : null,
+        : reading
+          ? { id: "steps", reading }
+          : view === "walk"
+            ? { id: "walk" }
+            : user && !Object.keys(s.settings).length
+              ? { id: "goals" }
+              : view === "pairs"
+                ? { id: "plan", pairs: true }
+                : view === "adapt" || view === "plan" || view === "food-text"
+                  ? { id: view }
+                  : null,
     );
   const [toast, notify] = useState(""),
     [foodTab, setFoodTab] = useState("Diary"),
@@ -343,7 +351,10 @@ function Studio({ account, status, exit }) {
   // Hide the seeded name in sample profiles saved before the branding change.
   if (!user && !cfg.sampleNameEdited) cfg.name = "";
   const dismiss = () => {
-    if (modal?.id === "connections" && connections) {
+    if (
+      (modal?.id === "connections" && connections) ||
+      (modal?.id === "walk" && view === "walk")
+    ) {
       const url = new URL(location.href);
       url.searchParams.delete("view");
       history.replaceState(null, "", url.pathname + url.search + url.hash);
@@ -389,6 +400,7 @@ function Studio({ account, status, exit }) {
   }, [toast]);
   const app = {
     s,
+    tracker,
     user,
     change,
     cfg,
@@ -499,7 +511,9 @@ function Studio({ account, status, exit }) {
         </footer>
       </main>
       {modal &&
-        (modal.id === "coach" ? (
+        (modal.id === "walk" ? (
+          <WalkDialog />
+        ) : modal.id === "coach" ? (
           <Coach />
         ) : [
             "log",
@@ -535,7 +549,7 @@ function Studio({ account, status, exit }) {
   );
 }
 function Home() {
-  const { s, cfg, go, date, open } = useApp();
+  const { s, cfg, go, date, open, tracker } = useApp();
   const first = cfg.name?.trim().split(/\s+/)[0];
   const h = new Date().getHours();
   const greeting =
@@ -581,6 +595,7 @@ function Home() {
         </div>
         <DatePicker />
       </div>
+      {(today || tracker.walk) && <StepCard />}
       <div className="home-grid">
         <section className="card nutrition-card">
           <SectionTitle
@@ -658,7 +673,8 @@ function Home() {
               [
                 Footprints,
                 "Steps",
-                s.steps[date] || 0,
+                (Number(s.steps[date]) || 0) +
+                  (tracker.walk?.localDate === date ? tracker.walk.steps : 0),
                 cfg.stepGoal,
                 "",
                 "green",
