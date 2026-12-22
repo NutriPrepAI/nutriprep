@@ -1,3 +1,4 @@
+import { GpsAccess } from "./gps";
 import { useEffect, useRef, useState } from "react";
 import {
   Footprints,
@@ -327,6 +328,7 @@ export function WalkDialog() {
   const {
     s,
     tracker: { walk, start, clear },
+    gps,
     change,
     dismiss,
     user,
@@ -368,19 +370,23 @@ export function WalkDialog() {
                 : "Motion only. Carry your phone while you walk. GPS stays off."}
             </p>
           </div>
+          {outdoor && <GpsAccess gps={gps} />}
           <small>
             Keep the app open and screen awake. Switching apps or locking your
             phone pauses the walk. Review estimates before saving.
           </small>
           <Button
             icon={Play}
+            disabled={outdoor && gps.checking}
             className="primary"
             onClick={() => {
-              start(outdoor);
+              start(outdoor && gps.state === "granted");
               go("Home");
             }}
           >
-            Start counting
+            {outdoor && gps.state !== "granted"
+              ? "Start without GPS"
+              : "Start counting"}
           </Button>
           <button className="link" onClick={() => open({ id: "steps" })}>
             Enter a daily total instead <ChevronRight />

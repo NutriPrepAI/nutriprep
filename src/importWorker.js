@@ -1,9 +1,7 @@
 import { readAppleHealth } from "./appleHealth.js";
-import { readStravaExport } from "./stravaExport.js";
-self.onmessage = async ({ data: { file, provider } }) => {
+self.onmessage = async ({ data: file }) => {
   try {
-    const read = provider === "Strava" ? readStravaExport : readAppleHealth;
-    const result = await read(file, (progress) =>
+    const result = await readAppleHealth(file, (progress) =>
       self.postMessage({ progress }),
     );
     self.postMessage({ result });

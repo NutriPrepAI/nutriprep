@@ -21,6 +21,7 @@ import {
   ChartNoAxesColumn,
   ImagePlus,
   Footprints,
+  LocateFixed,
 } from "lucide-react";
 import {
   useApp,
@@ -53,13 +54,17 @@ import {
   diets,
   sessionDay,
 } from "./model";
-import { Connections, StravaShortcut } from "./connections";
+import { InstallLink } from "./install";
+import { GpsAccess } from "./gps";
+import { Connections } from "./connections";
 import { allWorkouts } from "./activityImports";
 import { parseHealth, health, applyHealth } from "./health";
 import { client } from "./cloud";
 import { Barcode } from "./food";
+const openSteps = () => location.assign("nutriprep://steps");
 const titles = {
-  connections: "Connect apps",
+  connections: "Apple Health",
+  gps: "GPS permission",
   goals: "My Goals",
   adapt: "Injuries & health",
   plan: "Change Plan",
@@ -98,7 +103,8 @@ export function Profile() {
     [Pill, "supps", "Daily intake and nutrition", "purple"],
     [Bell, "reminders", "Routine and notifications", "gold"],
     [HeartPulse, "checkin", "Sleep, stress & readiness", "green"],
-    [HeartPulse, "connections", "Apple Health & Strava", "cyan"],
+    [LocateFixed, "gps", "Location for outdoor walks", "blue"],
+    [HeartPulse, "connections", "Steps and workouts", "cyan"],
     [Database, "account", "Login, recovery and data", "blue"],
   ];
   return (
@@ -166,6 +172,17 @@ export function Profile() {
           </Button>
         </section>
         <section className="card">
+          <InstallLink placement="profile" />
+          {window.NP_NATIVE && (
+            <Row
+              icon={Footprints}
+              color="cyan"
+              sub="Count steps on this phone"
+              onClick={openSteps}
+            >
+              Steps widget
+            </Row>
+          )}
           {list.map(([Icon, id, sub, c]) => (
             <Row
               icon={Icon}
@@ -223,7 +240,6 @@ export function Progress() {
       <PageTop title="Progress">
         <DatePicker />
       </PageTop>
-      <StravaShortcut />
       <div className="columns">
         <div className="stack">
           <section className="card stack">
@@ -315,10 +331,10 @@ export function Progress() {
             <Row
               icon={HeartPulse}
               color="cyan"
-              sub="Apple Health & Strava"
+              sub="Steps and workouts"
               onClick={() => open({ id: "connections" })}
             >
-              Connect apps
+              Apple Health
             </Row>
             <Row
               icon={Camera}
@@ -596,27 +612,33 @@ function Steps() {
       <Button className="primary" type="submit">
         Save steps
       </Button>
-      <details className="widget-instructions">
-        <summary>Add a Home Screen widget</summary>
-        <p>
-          Install the NutriPrep Steps companion first. The web app icon opens
-          this dashboard.
-        </p>
-        <p>
-          <b>iPhone</b> · In the signed companion, connect Apple Health. Touch
-          and hold the Home Screen, choose Edit → Add Widget, then search for
-          NutriPrep Steps.
-        </p>
-        <p>
-          <b>Android</b> · Open the companion, allow physical activity, then
-          choose Start counting → Add to Home screen. You can also long-press
-          the Home screen and choose Widgets.
-        </p>
-        <p>
-          Choose Review in NutriPrep to bring a daily total here. Save it only
-          if you want to replace your existing total.
-        </p>
-      </details>
+      {window.NP_NATIVE ? (
+        <Button icon={Footprints} onClick={openSteps}>
+          Steps widget
+        </Button>
+      ) : (
+        <details className="widget-instructions">
+          <summary>Add a Home Screen widget</summary>
+          <p>
+            A Home Screen icon opens NutriPrep. A step counter widget needs a
+            separate phone installation.
+          </p>
+          <p>
+            <b>iPhone</b> · In the signed companion, connect Apple Health. Touch
+            and hold the Home Screen, choose Edit → Add Widget, then search for
+            NutriPrep Steps.
+          </p>
+          <p>
+            <b>Android</b> · In the Android app, open Profile → Steps widget,
+            allow physical activity, then choose Start counting → Add to Home
+            screen. You can also long-press the Home screen and choose Widgets.
+          </p>
+          <p>
+            Choose Review in NutriPrep to bring a daily total here. Save it only
+            if you want to replace your existing total.
+          </p>
+        </details>
+      )}
     </form>
   );
 }
@@ -876,7 +898,7 @@ function Supplements() {
 function Reminders() {
   const { s, open, user, session, exit } = useApp();
   useEffect(() => {
-    if (!user) return;
+    if (!user || window.NP_NATIVE) return;
     const previous = window.npAuth;
     window.npAuth = { getSession: session };
     window.installNotifications();
@@ -892,7 +914,12 @@ function Reminders() {
       <Button icon={CalendarDays} onClick={() => open({ id: "plan" })}>
         Training calendar
       </Button>
-      {user ? (
+      {window.NP_NATIVE ? (
+        <p>
+          Use the calendar export in Supplements or Training to add reminders to
+          your phone.
+        </p>
+      ) : user ? (
         <div id="profile" />
       ) : (
         <>
@@ -910,7 +937,8 @@ function Reminders() {
 }
 export function ProfileDialog() {
   const {
-      modal: { id },
+      modal: { id, reading },
+      gps,
       open,
       s,
       change,
@@ -951,10 +979,11 @@ export function ProfileDialog() {
   }
   const contents = {
     connections: <Connections />,
+    gps: <GpsAccess gps={gps} />,
     goals: <Goals />,
     checkin: <CheckIn />,
     water: <CheckIn />,
-    steps: <Steps />,
+    steps: <Steps key={reading?.count ?? "manual"} />,
     supps: <Supplements />,
     reminders: <Reminders />,
   };
@@ -1090,7 +1119,7 @@ export function ProfileDialog() {
             <small>date,weight,fat,bmi,lean,visceral,water,steps</small>
             <input type="file" accept=".json,.csv" onChange={importFile} />
             <Button onClick={() => open({ id: "connections" })}>
-              Apple Health &amp; Strava
+              Import Apple Health
             </Button>
           </div>
         ))}

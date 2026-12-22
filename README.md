@@ -12,9 +12,15 @@ npm run build
 npm start
 ```
 
-Open `http://localhost:3000/`. The preview server opens a sample profile by default. It forwards only the five named Supabase function routes, using the caller’s access token. It is intended for personal testing. The static GitHub Pages build opens sign-in first and calls Supabase directly.
+Open `http://localhost:3000/`. The preview server opens a sample profile by default. It forwards only the four named Supabase function routes, using the caller’s access token. It is intended for personal testing. The static GitHub Pages build opens sign-in first and calls Supabase directly.
 
 Run `npm run build` after changing source files. It refreshes the browser bundles, the alternate `studio23.html` entry and the service worker’s public file list. The worker caches the app shell and static assets. Cloud records and AI responses stay out of that cache.
+
+## Install NutriPrep
+
+Open **Install** on Home, **Profile → Install NutriPrep** or [the local install sheet](http://localhost:3000/?view=install). The sign-in screen offers the same instructions. Installation requires a trusted HTTPS site or localhost. On iPhone, open in Safari, tap **Share → Add to Home Screen**, keep **Open as Web App** enabled if shown and tap **Add**. No Apple developer account is required. On Android and desktop, a browser install button appears when the browser offers installation. Otherwise use the browser menu. The controls hide in standalone mode. An installed web app may require a fresh sign-in. Sign in with the same NutriPrep account to access cloud data.
+
+The local preview can optionally serve a signed Android test APK. Set `NP_ANDROID_APK` to the absolute path of that build when starting the server. Only that file is available through the fixed download URL. The static site does not include the APK. See [Android build and widget notes](widgets/README.md).
 
 ## Workout plans
 
@@ -57,23 +63,21 @@ The browser suite starts a temporary server on port 4315. It uses Chromium with 
 
 ## Steps and walks
 
-Today’s step count and goal appear on Home. Choose **Start Walk** or open `?view=walk`. Outdoor mode requests motion and location to estimate steps, distance and pace. Indoor mode requests motion alone. A live timer works even if sensors are unavailable. Keep the web app visible and the phone awake. The browser may deny motion, location or screen wake lock. Switching apps or locking the phone pauses the walk. A summary is kept in this tab for recovery, with no route or raw sensor history.
+Today’s step count and goal appear on Home. Choose **Start Walk** or open `?view=walk`. Use **Profile → GPS permission** or **Outdoor → Allow GPS** for an optional one-time permission check. Outdoor tracking uses GPS for distance and pace once granted. You can start without GPS. Indoor mode requests motion alone. A live timer works even if sensors are unavailable. Keep the web app visible and the phone awake. The browser may deny motion, location or screen wake lock. Switching apps or locking the phone pauses the walk. A summary is kept in this tab for recovery, with no route or raw sensor history.
 
-Choose **Finish walk**, correct the readings, and decide whether to add the steps to the starting day. Saving writes a walk summary to Workout → History. Adding steps updates the daily total and Progress. If a phone or watch already logged those steps, leave the addition unchecked. For a separate home-screen widget and instructions, see [NutriPrep Steps](widgets/README.md).
+Choose **Finish walk**, correct the readings, and decide whether to add the steps to the starting day. Saving writes a walk summary to Workout → History. Adding steps updates the daily total and Progress. If a phone or watch already logged those steps, leave the addition unchecked. For home-screen widget instructions, see [NutriPrep Steps](widgets/README.md).
 
-## Apple Health and Strava
+## Apple Health
 
-Open **Progress → Connect apps**, **Profile → Connect apps** or **Workout → History → Import**. Review the selection before writing data. In **Workout → History**, choose the source to see workout counts, minutes and logged distance. The app skips duplicate Strava IDs and workouts on the same local day that start within one minute of an existing one.
+Open **Progress → Apple Health**, **Profile → Apple Health** or **Workout → History → Import**. Review before saving. Workouts starting within one minute of an existing one on the same day are skipped. Older imports from retired services remain visible under **Imported** and survive backup and restore.
 
 - **Apple Health** reads an iPhone Health export (ZIP with `export.xml` or the XML file itself) locally in a web worker. It supports files and expanded XML up to 2 GiB. Step records are grouped by their recorded local start date and device source. Select one source to avoid adding Watch and phone counts. The totals can differ from Apple’s merged daily steps. Existing step totals are protected by default. Only confirmed daily counts and workout summaries enter the profile. This is a manual import.
-- **Strava export** works without an API registration. Choose the Strava ZIP or the extracted `activities.csv` file. The local worker reads only the activity summary columns, uses the device’s time zone for UTC dates and drops ambiguous distances. Pick the individual workouts to keep. The file may contain private activities, so all checkboxes start empty. Supported exports have English column headings, up to 50,000 rows, a CSV up to 16 MiB and an archive up to 2 GiB.
-- **Connect with Strava** opens at `?view=strava`. In the sample profile, **Log in to Strava** opens the official website in a separate tab. This alone does not grant access. Select **Sign in to NutriPrep** for the consent flow. Signed-in users can also choose **Connect with Strava** directly on Progress or Workout → History. A direct link alone never starts consent. The app uses the authenticated `strava-sync` function. Register the app at [Strava API settings](https://www.strava.com/settings/api). Set the Authorization Callback Domain to the hostname serving the app, without a scheme or path. For GitHub Pages this is `nutriprepai.github.io`. Store `STRAVA_CLIENT_ID` and `STRAVA_CLIENT_SECRET` in Supabase Edge Function Secrets. Use the same host for sign-in, consent and return. The browser verifies state, account and expiry before sending the single-use code. Supabase exchanges it for read access and returns up to 200 non-private activity summaries from the last 90 days. Access and refresh tokens are never saved. Each sync starts in the app and requests consent. Check the Strava app’s athlete capacity before wider use.
 
 ## Gemini
 
 Use **Food → Describe your meal** or **AI Scan → Text**. The authenticated `food-text` function validates the current user with Supabase Auth, then sends only the description to Gemini with a structured response schema. Review the detected foods, weights and nutrients before adding to the diary. The original description is not saved with the meal. Sample mode recognises a limited list locally, including the three examples shown. Estimates vary with preparation and serving sizes.
 
-The existing `food-scan` function analyses photos only after the user selects Analyse photo. Review the portions and nutrition before adding the meal. Coach messages and a short recent history go to `fitness-coach`. A checkbox controls whether to include daily totals, goals, diet and workout focus. Sample guidance uses local rules and sample portions use prefilled values.
+The existing `food-scan` function analyses photos only after the user selects Analyse photo. During analysis the scan animation can be cancelled and respects reduced motion. Adjust the portions to update calories, protein, carbs, fat and fibre. Select a meal and choose **Add to log** for the selected date or use **Review & log** to edit totals first. The photo is excluded from the diary. Coach messages and a short recent history go to `fitness-coach`. A checkbox controls whether to include daily totals, goals, diet and workout focus. Sample guidance uses local rules and sample portions use prefilled values.
 
 The coach source is in `supabase/functions/fitness-coach/index.ts`. It verifies the bearer token with Supabase Auth, rejects anonymous accounts and uses the existing server-side `GEMINI_API_KEY` and optional `GEMINI_MODEL`. Its per-worker burst limit supplements provider quotas. Keep all service keys and Gemini credentials out of the browser and repository.
 

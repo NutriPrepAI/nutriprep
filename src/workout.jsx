@@ -46,7 +46,6 @@ import {
 import { DemoIcon, ExerciseGuide, exercisePoster } from "./exerciseGuide";
 import { warm } from "./catalog";
 import { allWorkouts } from "./activityImports";
-import { StravaShortcut } from "./connections";
 import { clock, walkPace } from "./walk";
 import { Adjustments, AdjustButton, PlanGuidance } from "./adjustments";
 import { preferences, tailoredPool, unitFor } from "./adaptations";
@@ -265,16 +264,19 @@ const setLabel = (set) =>
   set.reps +
   " " +
   (set.unit || "reps");
+// Retired providers keep their original records without exposing a connection option.
+const sourceLabel = (w) =>
+  ["Apple Health", "NutriPrep"].includes(w.source) ? w.source : "Imported";
 function HistoryList() {
   const { s, open } = useApp();
   const [source, setSource] = useState("All");
   const [shown, setShown] = useState(40);
   const imported = [...(s.importedWorkouts || []), ...(s.studioWalks || [])];
-  const sources = [...new Set(imported.map((w) => w.source))].sort();
+  const sources = [...new Set(imported.map(sourceLabel))].sort();
   const records = (
     source === "All"
       ? allWorkouts(s)
-      : imported.filter((w) => w.source === source)
+      : imported.filter((w) => sourceLabel(w) === source)
   ).sort((a, b) => (b.date || "").localeCompare(a.date || ""));
   const minutes =
     source === "All" ? 0 : records.reduce((sum, w) => sum + w.minutes, 0);
@@ -294,7 +296,6 @@ function HistoryList() {
       >
         Training History
       </SectionTitle>
-      <StravaShortcut />
       {!!sources.length && (
         <div className="history-filter">
           <Tabs
@@ -340,9 +341,7 @@ function HistoryList() {
                   : w.minutes + " min"}
               </b>
               <small>
-                <span className={w.source === "Strava" ? "strava-source" : ""}>
-                  {w.source}
-                </span>
+                <span>{sourceLabel(w)}</span>
                 {w.distanceKm > 0 && <> · {w.distanceKm} km</>}
                 {w.source === "NutriPrep" && (
                   <>

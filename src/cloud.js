@@ -1,5 +1,4 @@
 import { createClient } from "@supabase/supabase-js";
-import { stravaCallback } from "./strava";
 import { writer } from "./store";
 import { normalise } from "./model";
 import { widgetReading } from "./walk";
@@ -11,13 +10,6 @@ export function takePhoneReading() {
   phoneReading = null;
   return value;
 }
-// Remove Strava's temporary code before Supabase inspects authentication URLs.
-let returned = stravaCallback(new URL(location.href));
-export function takeStravaCallback() {
-  const value = returned;
-  returned = null;
-  return value;
-}
 const { url, key } = window.NP_CONFIG;
 export const client = createClient(url, key, {
   auth: {
@@ -26,7 +18,9 @@ export const client = createClient(url, key, {
     detectSessionInUrl: true,
   },
 });
-export const redirect = location.origin + location.pathname;
+export const redirect = window.NP_NATIVE
+  ? "https://nutriprepai.github.io/nutriprep/"
+  : location.origin + location.pathname;
 export async function session() {
   const { data, error } = await client.auth.getSession();
   if (error || !data.session) throw Error("Please sign in to continue.");

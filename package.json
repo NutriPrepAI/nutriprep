@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "build": "node build.mjs",
+    "mobile": "node build.mjs --mobile",
     "start": "node preview.mjs",
     "test": "node --test tests/*.test.js",
     "test:e2e": "node tests/flows.mjs",
@@ -16,7 +17,6 @@
     "@zxing/browser": "0.2.1",
     "fflate": "0.8.4",
     "lucide-react": "1.94.0",
-    "papaparse": "5.7.2",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "saxes": "6.0.0"

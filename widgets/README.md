@@ -1,31 +1,27 @@
-# NutriPrep Steps
+# NutriPrep on phones
 
-These home-screen widgets show counts from the phone. They run independently of the NutriPrep web app. They do not require a NutriPrep password, Supabase key, or Strava registration.
-
-Open the companion and tap **Review in NutriPrep** to send today's count and local date to the website. The link uses a URL fragment so the web server does not receive the count in an HTTP request. The browser can see this sensitive value. The app clears the fragment when it loads and asks for confirmation. **Save steps** replaces the existing total. Do not add a walk on top of a daily total that already includes it.
-
-Use a web build that includes the steps feature. In the repository, both projects default to the GitHub Pages address for use after an approved release. For a private build point them at the preview URL as described below. The personal preview requires the owner’s ChatGPT session and may expire. A phone running the companion can count steps without that web connection.
+The web install works on iPhone and Android without a developer account. Open **Install** on Home or **Install NutriPrep** on Profile. In Safari choose **Share → Add to Home Screen → Add**. Web installation creates a Home Screen icon. A live step widget needs native support.
 
 ## Android
 
-Android 8 or later and a hardware step counter are required. The app has no internet permission and uses local shared preferences. It listens for step-counter events through a foreground service while counting is enabled. Android can batch updates. The first reading on each start sets the baseline, so earlier steps and steps during a pause are excluded. The count rolls over on the phone’s local day. Reopen the app after a reboot or if the system stops the service.
+The Android test build includes the full interface and exercise clips in the APK, a hardware step counter and a launcher widget. It uses the existing package ID so a build signed with the same certificate can update the older companion. Android 8 or newer and a current Android System WebView are required. The hardware counter is optional. Use email and password to sign in, or **Explore sample profile**. Email confirmations and reset links open the configured web site. In the APK, calendar export is available for reminders. Web push uses the installed web version.
 
-1. Install the preview APK on a supported phone. Open **NutriPrep Steps** and tap **Start counting**. Allow physical activity and notifications when prompted.
-2. Choose **Add to Home screen**. If the launcher does not support pinning, touch and hold the Home screen, choose **Widgets**, then drag **NutriPrep Steps** into place.
-3. Tap the widget to pause, restart or review the count in NutriPrep. Check the date and existing total before saving.
+1. From the repository root, run `npm ci` then `npm run mobile`. This refreshes the web bundle and copies the public files into the Android assets directory. Repeat after each web change.
+2. Open `widgets/android` in Android Studio with JDK 17, Android SDK 35 and Gradle 8.9, or run `gradle :app:assembleDebug` there. Keep signing keys outside the repository. A test build does not publish a store listing.
+3. For a private download, run `NP_ANDROID_APK=/absolute/path/to/signed.apk npm start` at the repository root. The Android tab in **Install** offers that file. Install only trusted APKs.
+4. In NutriPrep open **Profile → Steps widget → Start counting**. Grant physical activity and notification access. Select **Add to Home screen** or choose NutriPrep in your launcher’s widget picker. The first sensor reading sets the baseline. Earlier steps and pauses are excluded. Android can batch updates. Restart after a reboot.
+5. Choose **Review in NutriPrep** to propose today's reading. **Save steps** replaces the previously logged daily total. Avoid adding a tracked walk again if the day total includes it.
 
-To build from source, open the Android folder in Android Studio with JDK 17, Android SDK 35 and Gradle 8.9. Run the app on a phone. The project also supports the following build command with a locally installed Gradle. Override the URL with an HTTPS address that ends in a slash.
+Location and camera are requested on use. WebView resolves the configured site origin from the packaged assets with no remote site fallback. Internet access supports Supabase, Gemini via the authenticated functions and product lookups. Backup and calendar exports open the Android document picker. A captured photo uses a temporary private cache file cleared on the next capture or when the activity is destroyed. Physical-device checks should cover the camera, permissions, video seeking, app resume, backup, editing a scan and the step widget.
 
-```sh
-gradle :app:assembleDebug -PnutriprepUrl=https://your-preview.example/
-```
+## iPhone companion
 
-## iPhone
+The optional separate native companion needs Xcode and Apple signing with appropriate entitlements. The iPhone web install above works independently. The companion opens the configured NutriPrep site with the local date and steps in a URL fragment. NutriPrep clears it and asks before saving.
 
 The iOS 17 or later companion uses read-only Apple Health step totals. An App Group shares the latest total and timestamp with WidgetKit. Background delivery and refresh timing are controlled by iOS. The widget can show an older reading while the phone is locked. It is not a real-time sensor display.
 
 1. On a Mac, open `ios/NutriPrepSteps.xcodeproj` in Xcode 16 or newer. Choose an Apple development team with HealthKit and App Groups capability for both targets. Update `NP_BUNDLE_ID` in `Config.xcconfig` to a unique reverse-DNS ID. The extension adds `.widget`. Register the matching `group.<bundle ID>` App Group on both targets. Enable HealthKit and Background Delivery on the app target.
-2. For a private web build, set `NP_HOST` to the hostname only and `NP_PATH` to the page path including the final slash. The personal preview archive has this configured.
+2. For a private web build, set `NP_HOST` to the hostname only and `NP_PATH` to the page path including the final slash.
 3. Select the **NutriPrepSteps** app scheme, sign it and run it on an iPhone. Open **Connect Apple Health**, allow read access to Steps, then refresh. If needed, review permissions in Health.
 4. Touch and hold the iPhone Home Screen, choose **Edit → Add Widget**, find **NutriPrep Steps**, and choose the small or medium widget. On iOS 17 use the plus button in edit mode.
 5. Tap the widget to open the companion and refresh. Tap **Review in NutriPrep** only when you want to propose a new total.

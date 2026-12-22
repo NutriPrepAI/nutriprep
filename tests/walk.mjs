@@ -11,6 +11,7 @@ export async function verifyWalk(browser, address) {
     p.setDefaultTimeout(5000);
     await p.addInitScript(() => {
       let watch = 0;
+      Object.defineProperty(navigator,"permissions",{value:{query:async()=>({state:"prompt"})}});
       window.probes = { motion: 0, started: 0, stopped: 0 };
       window.DeviceMotionEvent = {
         requestPermission: async () => {
@@ -20,6 +21,11 @@ export async function verifyWalk(browser, address) {
       };
       Object.defineProperty(navigator, "geolocation", {
         value: {
+          getCurrentPosition(resolve, reject) {
+            window.gpsRequests = (window.gpsRequests || 0) + 1;
+            if (window.denyGPS) reject({ code: 1 });
+            else resolve({ coords: { latitude: 5, longitude: 3 } });
+          },
           watchPosition(fn) {
             probes.started++;
             window.fix = fn;
@@ -49,6 +55,15 @@ export async function verifyWalk(browser, address) {
       started: 0,
       stopped: 0,
     });
+    assert.equal(await p.evaluate(() => window.gpsRequests), undefined);
+    await p.evaluate(() => (window.denyGPS = true));
+    await click("Allow GPS");
+    await p.getByText("Blocked", { exact: true }).waitFor();
+    assert.equal(await p.evaluate(() => probes.started), 0);
+    await p.evaluate(() => (window.denyGPS = false));
+    await click("Retry GPS");
+    await p.getByText("Allowed", { exact: true }).waitFor();
+    assert.equal(await p.evaluate(() => window.gpsRequests), 2);
     const day = await p.getByLabel("Diary date").inputValue();
     await click("Start counting");
     await p.getByText("Live", { exact: true }).waitFor();

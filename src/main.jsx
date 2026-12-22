@@ -31,7 +31,6 @@ import {
   number,
 } from "./model";
 import {
-  takeStravaCallback,
   takePhoneReading,
   client,
   redirect,
@@ -57,7 +56,10 @@ import {
 import { Food, FoodDialog, MealRows } from "./food";
 import { Workout, WorkoutDialog, WorkoutHero } from "./workout";
 import { Profile, Progress, ProfileDialog } from "./profile";
+import { InstallProvider, InstallLink } from "./install";
+import { useGpsAccess } from "./gps";
 import { Coach } from "./coach";
+import { widgetReading } from "./walk";
 import { StepCard, useWalk, WalkDialog } from "./walkTracker";
 
 const nav = {
@@ -68,7 +70,7 @@ const nav = {
   Profile: UserRound,
 };
 const recoveryLink = location.hash.includes("type=recovery");
-function Auth({ onSample, onLogin, initial, error, connectStrava }) {
+function Auth({ onSample, onLogin, initial, error }) {
   const [mode, setMode] = useState(initial || "Sign in"),
     [busy, setBusy] = useState(false),
     [msg, setMsg] = useState(error || "");
@@ -89,7 +91,7 @@ function Auth({ onSample, onLogin, initial, error, connectStrava }) {
     setMsg("");
     const { password, token } = Object.fromEntries(new FormData(e.target));
     const creds = { email: email.trim(), password };
-    const emailRedirectTo = redirect + (connectStrava ? "?view=strava" : "");
+    const emailRedirectTo = redirect;
     try {
       const { data, error } = await (signup
         ? client.auth.signUp({
@@ -127,9 +129,6 @@ function Auth({ onSample, onLogin, initial, error, connectStrava }) {
       <section className="card">
         <Brand />
         <h1>{mode}</h1>
-        {connectStrava && mode === "Sign in" && (
-          <p>Sign in to NutriPrep to continue to Strava.</p>
-        )}
         <form onSubmit={submit}>
           {!update && (
             <Field
@@ -183,7 +182,9 @@ function Auth({ onSample, onLogin, initial, error, connectStrava }) {
         </form>
         <div className="stack">
           {(mode === "Sign in"
-            ? ["Create account", "Email me a link"]
+            ? window.NP_NATIVE
+              ? ["Create account"]
+              : ["Create account", "Email me a link"]
             : reset
               ? ["Verify recovery code", "Sign in"]
               : ["Sign in"]
@@ -192,6 +193,7 @@ function Auth({ onSample, onLogin, initial, error, connectStrava }) {
               {m}
             </button>
           ))}
+          {mode === "Sign in" && <InstallLink placement="auth" />}
           {!update && (
             <Button onClick={onSample}>Explore sample profile</Button>
           )}
@@ -206,10 +208,10 @@ function App() {
     [status, setStatus] = useState("saved"),
     [gate, setGate] = useState(null);
   const authUser = useRef(null);
-  async function enter(user, connectStrava = false) {
+  async function enter(user) {
     const a = await loadCloud(user, setStatus);
     authUser.current = user.id;
-    setAccount({ ...a, connectStrava });
+    setAccount(a);
     setGate(null);
   }
   function sample() {
@@ -244,6 +246,8 @@ function App() {
         if (data.session) return enter(data.session.user);
         if (
           window.NP_PREVIEW &&
+          !navigator.standalone &&
+          !matchMedia("(display-mode: standalone)").matches &&
           sessionStorage.getItem("np:auth") !== "yes" &&
           !location.hash.includes("error")
         )
@@ -261,7 +265,7 @@ function App() {
           sessionStorage.removeItem("np:auth");
           sample();
         }}
-        onLogin={(user) => enter(user, gate.connectStrava)}
+        onLogin={enter}
       />
     );
   if (!account)
@@ -274,7 +278,7 @@ function App() {
     <Studio
       account={account}
       status={status}
-      exit={async (next) => {
+      exit={async () => {
         await account.queue.flush();
         if (account.queue.dirty()) return;
         if (account.user) {
@@ -286,15 +290,10 @@ function App() {
         }
         authUser.current = null;
         setAccount(null);
-        const connectStrava = !account.user && next === "strava";
-        setGate({ connectStrava });
+        setGate({});
         setStatus("saved");
         sessionStorage.setItem("np:auth", "yes");
-        history.replaceState(
-          null,
-          "",
-          location.pathname + (connectStrava ? "?view=strava" : ""),
-        );
+        history.replaceState(null, "", location.pathname);
       }}
     />
   );
@@ -304,18 +303,15 @@ function Studio({ account, status, exit }) {
   const { user, queue } = account;
   const [s, set] = useState(account.data),
     state = useRef(s);
-  const [callback] = useState(takeStravaCallback);
   const [reading] = useState(takePhoneReading);
   const tracker = useWalk(user);
-  const view =
-    callback || account.connectStrava
-      ? "strava"
-      : new URLSearchParams(location.search).get("view");
-  const connections = view === "connections" || view === "strava";
+  const gps = useGpsAccess();
+  const view = new URLSearchParams(location.search).get("view");
+  const connections = view === "connections";
   const [tab, setTab] = useState(
       connections
         ? "Progress"
-        : view === "food-text"
+        : ["food-text", "scan"].includes(view)
           ? "Food"
           : ["exercises", "adapt", "plan", "pairs"].includes(view)
             ? "Workout"
@@ -324,36 +320,49 @@ function Studio({ account, status, exit }) {
     [date, setDate] = useState(localDay),
     [modal, open] = useState(
       connections
-        ? {
-            id: "connections",
-            callback,
-            stravaFirst: view === "strava",
-            autoConnect: account.connectStrava,
-          }
+        ? { id: "connections" }
         : reading
           ? { id: "steps", reading }
           : view === "walk"
             ? { id: "walk" }
-            : user && !Object.keys(s.settings).length
-              ? { id: "goals" }
-              : view === "pairs"
-                ? { id: "plan", pairs: true }
-                : view === "adapt" || view === "plan" || view === "food-text"
-                  ? { id: view }
-                  : null,
+            : view === "install"
+              ? null
+              : user && !Object.keys(s.settings).length
+                ? { id: "goals" }
+                : view === "pairs"
+                  ? { id: "plan", pairs: true }
+                  : view === "adapt" ||
+                      view === "plan" ||
+                      view === "food-text" ||
+                      view === "scan" ||
+                      view === "gps"
+                    ? { id: view }
+                    : null,
     );
   const [toast, notify] = useState(""),
     [foodTab, setFoodTab] = useState("Diary"),
     [workTab, setWorkTab] = useState(
       view === "exercises" ? "Exercises" : "My Plan",
     );
+  useEffect(() => {
+    if (!window.NP_NATIVE) return;
+    function review(event) {
+      const value = widgetReading(event.detail);
+      if (!value) return;
+      setDate(localDay());
+      open({ id: "steps", reading: value });
+    }
+    window.addEventListener("npSteps", review);
+    return () => window.removeEventListener("npSteps", review);
+  }, []);
   const cfg = { ...defaults, ...s.settings };
   // Hide the seeded name in sample profiles saved before the branding change.
   if (!user && !cfg.sampleNameEdited) cfg.name = "";
   const dismiss = () => {
     if (
       (modal?.id === "connections" && connections) ||
-      (modal?.id === "walk" && view === "walk")
+      (modal?.id === "walk" && view === "walk") ||
+      (["scan", "gps"].includes(view) && modal?.id === view)
     ) {
       const url = new URL(location.href);
       url.searchParams.delete("view");
@@ -401,6 +410,7 @@ function Studio({ account, status, exit }) {
   const app = {
     s,
     tracker,
+    gps,
     user,
     change,
     cfg,
@@ -441,6 +451,7 @@ function Studio({ account, status, exit }) {
             ))}
           </nav>
           <div className="tools">
+            <InstallLink placement="header" />
             {!user && (
               <button className="sample" onClick={exit}>
                 Sample · Sign in
@@ -738,6 +749,10 @@ function Home() {
     </>
   );
 }
-createRoot(document.getElementById("root")).render(<App />);
-if ("serviceWorker" in navigator && window.isSecureContext)
+createRoot(document.getElementById("root")).render(
+  <InstallProvider>
+    <App />
+  </InstallProvider>,
+);
+if (!window.NP_NATIVE && "serviceWorker" in navigator && window.isSecureContext)
   navigator.serviceWorker.register("./sw.js").catch(() => {});

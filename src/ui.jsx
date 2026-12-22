@@ -78,7 +78,7 @@ export function Row({
   );
 }
 export function Modal({ title, children, close, wide }) {
-  const { dismiss } = useApp(),
+  const { dismiss } = useApp() || {},
     ref = useRef(null);
   useEffect(() => {
     const el = ref.current;
@@ -303,6 +303,8 @@ export async function photo(file, width = 1200) {
   return c.toDataURL("image/jpeg", 0.78);
 }
 export function download(name, data, type = "application/json") {
+  if (window.NP_NATIVE === "android")
+    return window.NutriPrepFiles.save(name, data);
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([data], { type }));
   a.download = name;

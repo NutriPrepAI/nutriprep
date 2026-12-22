@@ -6,11 +6,9 @@ import android.content.*;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.hardware.*;
-import android.net.Uri;
 import android.os.*;
 import android.view.*;
 import android.widget.*;
-import java.time.LocalDate;
 import java.text.NumberFormat;
 
 public class MainActivity extends Activity {
@@ -82,15 +80,10 @@ public class MainActivity extends Activity {
             });
         } else label("Long-press the Home screen and choose Widgets → NutriPrep Steps.",15,"#BED6E3");
         send = action("Review in NutriPrep",v -> {
-            Uri link = Uri.parse(getString(R.string.nutriprep_url)).buildUpon()
-                .appendQueryParameter("from","phone")
-                .encodedFragment("np-steps="+StepWidget.count(this)+"&day="+LocalDate.now()).build();
-            try { startActivity(new Intent(Intent.ACTION_VIEW,link)); }
-            catch (ActivityNotFoundException error) {
-                Toast.makeText(this,"Install a browser to open NutriPrep.",Toast.LENGTH_LONG).show();
-            }
+            startActivity(new Intent(this, NutriPrepApp.class).putExtra("reviewSteps", true));
+            finish();
         });
-        label("Your count stays on this device until you share it. Review opens the web app with today’s total. Saving replaces that day’s steps.",14,"#BED6E3");
+        label("Your count stays on this device until you review and save it in NutriPrep. Saving replaces today’s step total.",14,"#BED6E3");
     }
     private final Runnable update = new Runnable() {
         public void run() {

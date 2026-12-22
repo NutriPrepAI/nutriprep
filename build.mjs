@@ -1,5 +1,13 @@
 import { build } from "esbuild";
-import { mkdirSync, readFileSync, writeFileSync, readdirSync } from "node:fs";
+import { dirname } from "node:path";
+import {
+  mkdirSync,
+  rmSync,
+  copyFileSync,
+  readFileSync,
+  writeFileSync,
+  readdirSync,
+} from "node:fs";
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 
@@ -43,7 +51,7 @@ writeFileSync(
     worker,
 );
 
-if (process.argv.includes("--release")) {
+if (process.argv.includes("--release") || process.argv.includes("--mobile")) {
   // Package the public app only. Video is streamed on demand, outside the shell cache.
   const release = [
     ...files,
@@ -56,12 +64,49 @@ if (process.argv.includes("--release")) {
     "assets/videos/CREDITS.md",
     ...assets.filter((path) => /^assets\/videos\/[\w-]+\.mp4$/.test(path)),
   ];
-  const archive = execFileSync("zip", ["-q", "-X", "-", ...release], {
-    maxBuffer: 100 * 1024 * 1024,
-  });
-  mkdirSync("release", { recursive: true });
-  writeFileSync("release/NutriPrep-V23.zip", archive);
-  console.log(
-    "Built release/NutriPrep-V23.zip with " + release.length + " public files.",
-  );
+  if (process.argv.includes("--mobile")) {
+    const target = "widgets/android/app/src/main/assets/www";
+    // Clean only generated assets. Never package the repo, credentials or preview proxy.
+    rmSync(target, { recursive: true, force: true });
+    for (const path of release) {
+      if (
+        [
+          ".nojekyll",
+          "studio23.html",
+          "manifest.webmanifest",
+          "sw.js",
+        ].includes(path)
+      )
+        continue;
+      const out = target + "/" + path;
+      mkdirSync(dirname(out), { recursive: true });
+      if (path === "index.html") {
+        const html = readFileSync(path, "utf8")
+          .replace('<link rel="manifest" href="./manifest.webmanifest" />', "")
+          .replace(
+            "<!-- preview-config -->",
+            '<script src="./platform.js"></script>',
+          )
+          .replace(
+            "<head>",
+            `<head><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; connect-src 'self' https://ufugramwiamgoupgnqbn.supabase.co https://world.openfoodfacts.org; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">`,
+          );
+        writeFileSync(out, html);
+        writeFileSync(target + "/platform.js", 'window.NP_NATIVE="android";');
+      } else copyFileSync(path, out);
+    }
+    console.log("Bundled Android app at " + target);
+  }
+  if (process.argv.includes("--release")) {
+    const archive = execFileSync("zip", ["-q", "-X", "-", ...release], {
+      maxBuffer: 100 * 1024 * 1024,
+    });
+    mkdirSync("release", { recursive: true });
+    writeFileSync("release/NutriPrep-V23.zip", archive);
+    console.log(
+      "Built release/NutriPrep-V23.zip with " +
+        release.length +
+        " public files.",
+    );
+  }
 }

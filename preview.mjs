@@ -1,5 +1,6 @@
 import * as http from "node:http";
-import { readFile } from "node:fs/promises";
+import { readFile, stat } from "node:fs/promises";
+import { createReadStream } from "node:fs";
 import { extname } from "node:path";
 import { runInNewContext } from "node:vm";
 const config = {};
@@ -20,6 +21,9 @@ const types = {
   ".webmanifest": "application/manifest+json",
 };
 const port = Number(process.env.PORT || 3000);
+// Only an explicitly configured test build is downloadable in this preview.
+const apk = process.env.NP_ANDROID_APK;
+const apkSize = apk ? (await stat(apk)).size : 0;
 const { createServer } = http;
 createServer(async (req, res) => {
   res.setHeader("X-Content-Type-Options", "nosniff");
@@ -31,13 +35,29 @@ createServer(async (req, res) => {
   const path =
     new URL(req.url, "http://localhost").pathname.slice(1) || "index.html";
   if (
-    [
-      "food-scan",
-      "food-text",
-      "strava-sync",
-      "fitness-coach",
-      "send-push",
-    ].includes(path) &&
+    path === "NutriPrep-Android.apk" &&
+    apkSize &&
+    ["GET", "HEAD"].includes(req.method)
+  ) {
+    try {
+      const { size } = await stat(apk);
+      res.writeHead(200, {
+        "Content-Type": "application/vnd.android.package-archive",
+        "Content-Disposition": 'attachment; filename="NutriPrep-Android.apk"',
+        "Content-Length": size,
+      });
+      if (req.method === "HEAD") return res.end();
+      const stream = createReadStream(apk);
+      res.on("close", () => stream.destroy());
+      stream.on("error", () => res.destroy());
+      stream.pipe(res);
+      return;
+    } catch {
+      return send(404, "{}");
+    }
+  }
+  if (
+    ["food-scan", "food-text", "fitness-coach", "send-push"].includes(path) &&
     req.method === "POST"
   ) {
     if (
@@ -110,7 +130,7 @@ createServer(async (req, res) => {
         .toString()
         .replace(
           "<!-- preview-config -->",
-          "<script>window.NP_PREVIEW=true</script>",
+          `<script>window.NP_PREVIEW=true;window.NP_APK_SIZE=${apkSize}</script>`,
         );
     send(200, file, types[extname(path)]);
   } catch {
