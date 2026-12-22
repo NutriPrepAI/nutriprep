@@ -2106,3 +2106,181 @@ dialog:has(.exercise-guide) {
     height: 27px;
   }
 }
+
+/* Exercise preferences and the proposed session */
+.adjust-link {
+  display: flex;
+  align-items: center;
+  text-align: left;
+  padding: 12px;
+  gap: 12px;
+  background: linear-gradient(105deg, #103454, #102036);
+  border: 1px solid #27506c;
+  border-radius: 13px;
+}
+.adjust-link > svg:first-child {
+  color: #57ddcd;
+  width: 24px;
+  height: 24px;
+}
+.adjust-link b {
+  font-size: 14px;
+}
+.adjust-link small {
+  margin-top: 3px;
+  font-size: 12px;
+  color: #b4cade;
+}
+.adjust-form {
+  gap: 19px;
+}
+.adjust-form p,
+.plan-guidance p,
+.adapt-tips {
+  font-size: 14px;
+  line-height: 1.5;
+  color: #c1d0e2;
+}
+.adapt-options {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.adapt-options legend {
+  padding: 0;
+  font-size: 14px;
+  font-weight: 650;
+  margin-bottom: 9px;
+}
+.adapt-options div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.adapt-options button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: #132b42;
+  border: 1px solid #2c435d;
+  border-radius: 14px;
+  padding: 9px 12px;
+  min-height: 39px;
+  font-size: 13px;
+  color: #dce8f6;
+  overflow-wrap: anywhere;
+}
+.adapt-options button[aria-pressed="true"] {
+  border-color: #16c7ff;
+  color: #8be2ff;
+  background: #0a3a5e;
+}
+.adapt-options button svg {
+  width: 16px;
+  height: 16px;
+}
+.adapt-options button:disabled {
+  opacity: 0.86;
+  border-style: dashed;
+}
+.plan-guidance,
+.adapt-summary {
+  background: #0b2638;
+  border: 1px solid #1c4c60;
+  border-radius: 14px;
+  padding: 15px;
+  display: grid;
+  gap: 10px;
+}
+.plan-guidance h3,
+.adapt-summary h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #73e1d9;
+}
+.plan-guidance summary {
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 600;
+}
+.plan-guidance details {
+  padding: 0;
+}
+.adapt-summary .spread {
+  border-top: 1px solid #1b4054;
+  padding-top: 10px;
+  font-size: 14px;
+}
+.adapt-summary .spread small {
+  white-space: nowrap;
+  flex: none;
+}
+.adapt-tips {
+  margin: 0;
+  padding-left: 19px;
+}
+.adapt-tips li::marker {
+  color: #5bcaff;
+}
+.plan-guidance .adapt-tips {
+  margin-top: 12px;
+}
+.pool-notice {
+  padding: 10px 0 16px;
+}
+.review-footer {
+  position: sticky;
+  bottom: 0;
+  margin: -10px 0 calc(-1 * var(--pad));
+  padding: 10px 0 var(--pad);
+  background: #0f1d2d;
+  border-top: 1px solid #253747;
+  box-shadow: 0 -8px 14px #0f1d2d90;
+}
+@media (max-width: 380px) {
+  .adapt-options button {
+    font-size: 12px;
+    padding: 8px;
+  }
+  .adapt-summary .spread {
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+}
+.pair-shortcut,
+.day-assignments {
+  background: linear-gradient(115deg, #103454, #102036);
+  border: 1px solid #27506c;
+  border-radius: 14px;
+  padding: 13px;
+  font-size: 14px;
+}
+.pair-shortcut {
+  display: flex;
+  text-align: left;
+  align-items: center;
+  gap: 12px;
+}
+.pair-shortcut > svg:first-child {
+  color: #68d7ff;
+  width: 22px;
+  height: 22px;
+}
+.pair-shortcut small,
+.day-assignments small {
+  font-size: 12px;
+  line-height: 1.5;
+  margin-top: 4px;
+  color: #b4cade;
+}
+.day-assignments label {
+  display: grid;
+  align-items: center;
+  gap: 8px;
+  grid-template-columns: 42px minmax(0, 1fr);
+  margin-top: 9px;
+}
+.day-assignments select {
+  margin: 0;
+}

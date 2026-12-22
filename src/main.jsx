@@ -286,16 +286,27 @@ function Studio({ account, status, exit }) {
   const { user, queue } = account;
   const [s, set] = useState(account.data),
     state = useRef(s);
-  const showExercises =
-    new URLSearchParams(location.search).get("view") === "exercises";
-  const [tab, setTab] = useState(showExercises ? "Workout" : "Home"),
+  const view = new URLSearchParams(location.search).get("view");
+  const [tab, setTab] = useState(
+      ["exercises", "adapt", "plan", "pairs"].includes(view)
+        ? "Workout"
+        : "Home",
+    ),
     [date, setDate] = useState(localDay),
     [modal, open] = useState(
-      user && !Object.keys(s.settings).length ? { id: "goals" } : null,
+      user && !Object.keys(s.settings).length
+        ? { id: "goals" }
+        : view === "pairs"
+          ? { id: "plan", pairs: true }
+          : view === "adapt" || view === "plan"
+            ? { id: view }
+            : null,
     );
   const [toast, notify] = useState(""),
     [foodTab, setFoodTab] = useState("Diary"),
-    [workTab, setWorkTab] = useState(showExercises ? "Exercises" : "My Plan");
+    [workTab, setWorkTab] = useState(
+      view === "exercises" ? "Exercises" : "My Plan",
+    );
   const cfg = { ...defaults, ...s.settings };
   const dismiss = () => open(null);
   function change(f, message) {
@@ -464,6 +475,7 @@ function Studio({ account, status, exit }) {
             "plan",
             "exercise",
             "editPlan",
+            "adapt",
             "finish",
             "swap",
             "start",
@@ -499,8 +511,13 @@ function Home() {
   const actions = [
     [Utensils, "Log Food", "violet", () => open({ id: "log" })],
     [Camera, "AI Scan", "cyan", () => open({ id: "scan" })],
-    [Dumbbell, a ? "Resume Workout" : "Start Workout", "blue", launch],
-    [ClipboardList, "My Plan", "purple", () => go("Food", "Meal Plan")],
+    [
+      Dumbbell,
+      a ? "Resume Workout" : p.blocked ? "View Workout" : "Start Workout",
+      "blue",
+      launch,
+    ],
+    [ClipboardList, "Meal Plan", "purple", () => go("Food", "Meal Plan")],
   ];
   return (
     <>

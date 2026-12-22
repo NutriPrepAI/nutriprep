@@ -1,3 +1,4 @@
+import { preferences, adjustedPlan } from "./adaptations.js";
 import { recipes, library } from "./catalog.js";
 export const keys = ["cal", "protein", "carbs", "fat", "fibre"];
 export const names = ["Calories", "Protein", "Carbs", "Fat", "Fibre"];
@@ -127,8 +128,26 @@ export function backup(raw) {
           ),
       ),
   );
+  const invalidRoutine = (items) =>
+    !Array.isArray(items) ||
+    items.some((x) => typeof x !== "string" && typeof x?.name !== "string");
+  const invalidWorkouts = [
+    s.studioTraining,
+    ...Object.values(s.studioTraining.variants ?? {}),
+  ].some(
+    (split) =>
+      !split ||
+      Object.values(split.custom ?? {}).some(invalidRoutine) ||
+      Object.values(split.focusWorkouts ?? {}).some(
+        (day) =>
+          !day ||
+          typeof day !== "object" ||
+          Object.values(day).some(invalidRoutine),
+      ),
+  );
   if (
     invalidSessions ||
+    invalidWorkouts ||
     [s.studioActive, s.activeTraining].some(
       (a) => a != null && (!Number.isInteger(a.index) || !a.items?.[a.index]),
     ) ||
@@ -138,11 +157,6 @@ export function backup(raw) {
         w.entries.some((entry) => typeof entry?.name !== "string"),
     ) ||
     s.studioFavourites.some((m) => typeof m?.name !== "string") ||
-    Object.values(s.studioTraining.custom).some(
-      (items) =>
-        !Array.isArray(items) ||
-        items.some((x) => typeof x !== "string" && typeof x?.name !== "string"),
-    ) ||
     s.dailyPlans.some(
       (p) =>
         !Array.isArray(p?.items) ||
@@ -225,7 +239,33 @@ export function estimate(data, portions) {
   });
   return { name: String(data.mealName || "Scanned meal"), ...total(meals) };
 }
+export const musclePairs = ["Back & Biceps", "Chest & Triceps", "Legs & Core"];
+// Prioritise different movement patterns before filling from available equipment.
+const preferredExercises = {
+  "Back & Biceps": [
+    "Lat pulldown",
+    "Seated row",
+    "Dumbbell row",
+    "Dumbbell curl",
+    "Hammer curl",
+  ],
+  "Chest & Triceps": [
+    "Bench press",
+    "Incline dumbbell press",
+    "Cable fly",
+    "Triceps pushdown",
+    "Overhead triceps extension",
+  ],
+  "Legs & Core": [
+    "Leg press",
+    "Leg curl",
+    "Hip abduction",
+    "Dead bug",
+    "Plank",
+  ],
+};
 export const splits = {
+  "Muscle pairs": musclePairs,
   "Full body": ["Full body"],
   "Upper / Lower": ["Upper", "Lower"],
   "Push / Pull / Legs": ["Push", "Pull", "Legs"],
@@ -237,6 +277,9 @@ export const splits = {
   Custom: ["Full body"],
 };
 const groups = {
+  "Back & Biceps": ["Back", "Back", "Back", "Biceps", "Biceps"],
+  "Chest & Triceps": ["Chest", "Chest", "Chest", "Triceps", "Triceps"],
+  "Legs & Core": ["Legs", "Hamstrings", "Glutes", "Core", "Core"],
   Push: ["Chest", "Shoulders", "Triceps", "Chest", "Shoulders", "Triceps"],
   Pull: ["Back", "Biceps", "Back", "Shoulders", "Biceps", "Back"],
   Upper: ["Chest", "Back", "Shoulders", "Biceps", "Triceps", "Back"],
@@ -290,11 +333,12 @@ export const restricted = (s) =>
     s.settings.conditions?.length ||
     s.settings.healthnotes?.trim() ||
     s.trainingPrefs?.conditions?.length ||
+    s.trainingPrefs?.limits?.length ||
     s.trainingPrefs?.notes?.trim(),
   );
-export function plan(s, day) {
-  const p = s.studioTraining,
-    index = p.days.indexOf(day);
+export function trainingFocus(p, day) {
+  const index = p.days.indexOf(day);
+  if (index < 0) return "Rest & recovery";
   const split =
     {
       "Arnold split": "Arnold",
@@ -308,36 +352,63 @@ export function plan(s, day) {
             : "Push / Pull / Legs",
     }[p.split] || p.split;
   const cycle = splits[split] || splits["Full body"];
-  const focus =
-    index < 0
-      ? "Rest & recovery"
-      : (
-          (p.assign?.[day] === "Rest" ? null : p.assign?.[day]) ||
-          cycle[index % cycle.length]
-        ).replace(/^(Upper|Lower) body$/, "$1");
-  const custom =
-    p.custom[day] ?? (p.ignoreLegacy ? null : s.customWorkouts?.[day]);
-  if (index < 0) return { focus, items: [] };
-  if (custom)
-    return {
-      focus,
-      items: custom.map((i) =>
-        typeof i === "string" ? lookup(i) : { ...lookup(i.name), ...i },
-      ),
-      custom: true,
-    };
-  if (restricted(s)) return { focus, items: [], blocked: true };
+  return (
+    (p.assign?.[day] === "Rest" ? null : p.assign?.[day]) ||
+    cycle[index % cycle.length]
+  ).replace(/^(Upper|Lower) body$/, "$1");
+}
+
+export function plan(s, day) {
+  const p = s.studioTraining;
+  const focus = trainingFocus(p, day);
+  if (!p.days.includes(day)) return { focus, items: [] };
+  const saved = p.focusWorkouts?.[day];
+  const custom = saved
+    ? saved[focus]
+    : (p.custom[day] ?? (p.ignoreLegacy ? null : s.customWorkouts?.[day]));
+  const profile = preferences(s);
+  const original = custom?.map((i) =>
+    typeof i === "string" ? lookup(i) : { ...lookup(i.name), ...i },
+  );
+  if (!profile.enabled) {
+    if (original) return { focus, items: original, custom: true };
+    if (restricted(s)) return { focus, items: [], blocked: true };
+  }
   const items = [];
   const pool = movements.filter(
     (x) =>
       !s.trainingPrefs?.equipment?.length ||
       s.trainingPrefs.equipment.includes(x.equipment),
   );
-  const list =
-    groups[focus === "Legs" ? "Lower" : focus] || Array(5).fill(focus);
+  const key = focus === "Legs" ? "Lower" : focus;
+  const list = Object.hasOwn(groups, key) ? groups[key] : Array(5).fill(focus);
+  const preferred = musclePairs.includes(focus)
+    ? preferredExercises[focus]
+    : [];
+  const ordered = [
+    ...preferred
+      .map((name) => pool.find((x) => x.name === name))
+      .filter(Boolean),
+    ...pool,
+  ];
   for (const g of list) {
-    const match = pool.find((x) => x.group === g && !items.includes(x));
+    const match = ordered.find((x) => x.group === g && !items.includes(x));
     if (match) items.push(match);
+  }
+  if (profile.enabled)
+    return adjustedPlan(s, profile, movements, focus, list, original || items);
+  if (preferred.length) {
+    const missing = focus
+      .split(" & ")
+      .filter(
+        (group) =>
+          !items.some(
+            (x) =>
+              x.group === group ||
+              (group === "Legs" && ["Hamstrings", "Glutes"].includes(x.group)),
+          ),
+      );
+    if (missing.length) return { focus, items, missing };
   }
   return { focus, items };
 }

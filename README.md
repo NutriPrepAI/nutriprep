@@ -16,6 +16,14 @@ Open `http://localhost:3000/`. The preview server opens a sample profile by defa
 
 Run `npm run build` after changing source files. It refreshes the browser bundles, the alternate `studio23.html` entry and the service worker’s public file list. The worker caches the app shell and static assets. Cloud records and AI responses stay out of that cache.
 
+## Workout plans
+
+Open **Workout → Change Plan**, **My Training Plan → Edit split** or **Profile → Change Plan**. Select **Muscle pairs** to rotate Back & Biceps, Chest & Triceps and Legs & Core across the selected training days. Each day has its own menu. **Custom** also offers these three pairings alongside single muscles and other routines. Changes apply after **Save plan** and leave any in-progress session intact. The local preview can open [the editor](http://localhost:3000/?view=plan) or [the muscle pairs preset](http://localhost:3000/?view=pairs).
+
+Open **Workout → Injuries & health** to [review light exercise options](http://localhost:3000/?view=adapt). The local rules combine equipment, injuries, conditions and movement limits. Review the changes before saving. They filter the workout and session swaps while retaining the original routine. Unrecognised restrictions, free-text notes, conditions requiring individual guidance and empty exercise matches pause automatic recommendations. These suggestions cannot evaluate an injury or provide medical clearance.
+
+Selections are stored in the existing profile record and included in user-exported backups. The app does not attach the selections or restriction notes to coach requests. Anything the user types in chat is part of the message sent to the coach. Meal preferences remain separate.
+
 ## Exercise videos
 
 Open **Workout → Exercises** or visit [the local library](http://localhost:3000/?view=exercises). Search by name or filter by muscle and equipment. Select an exercise in your plan or **Watch demo** in a session to review technique without losing your place. The guide offers speed and loop controls, form cues, previous sets and photos where available.

@@ -4,6 +4,8 @@ import {
   Target,
   Camera,
   HeartPulse,
+  ShieldCheck,
+  Dumbbell,
   Database,
   CalendarDays,
   Pill,
@@ -55,6 +57,8 @@ import { client } from "./cloud";
 import { Barcode } from "./food";
 const titles = {
   goals: "My Goals",
+  adapt: "Injuries & health",
+  plan: "Change Plan",
   photos: "Progress Photos",
   supps: "Supplements",
   reminders: "Reminders",
@@ -84,6 +88,8 @@ export function Profile() {
       cfg.goal + " · " + cfg.cal + " kcal · " + cfg.protein + " g protein",
       "cyan",
     ],
+    [Dumbbell, "plan", "Training split · " + s.studioTraining.split, "blue"],
+    [ShieldCheck, "adapt", "Tailor your workouts", "cyan"],
     [Camera, "photos", "Track your transformation", "blue"],
     [Pill, "supps", "Daily intake and nutrition", "purple"],
     [Bell, "reminders", "Routine and notifications", "gold"],
@@ -481,13 +487,21 @@ function Goals() {
       <Field
         label="Conditions (comma separated)"
         name="conditions"
-        defaultValue={cfg.conditions?.join(", ")}
+        defaultValue={
+          Array.isArray(cfg.conditions)
+            ? cfg.conditions.join(", ")
+            : cfg.conditions
+        }
       />
       <Field
         label="Health restrictions"
         name="healthnotes"
         defaultValue={cfg.healthnotes}
       />
+      <small>
+        For exercise adjustments, save your goals, then open Injuries &amp;
+        health in Profile.
+      </small>
       <Button onClick={estimate}>Estimate nutrition goals</Button>
       <Message>{error}</Message>
       <div className="pair">

@@ -306,6 +306,156 @@ try {
   );
   await verifyPlayback(p, address);
   await p.context().close();
+  p = await browser.newPage({
+    viewport: { width: 390, height: 844 },
+    serviceWorkers: "block",
+  });
+  init();
+  const splitMenu = () => p.getByRole("combobox", { name: "Training split" });
+  const dayMenu = (day) =>
+    modal().getByRole("combobox", { name: day, exact: true });
+  const pairs = ["Back & Biceps", "Chest & Triceps", "Legs & Core"];
+  await p.goto(address + "?view=pairs");
+  await splitMenu().waitFor();
+  assert.equal(await splitMenu().inputValue(), "Muscle pairs");
+  assert.deepEqual(
+    await modal()
+      .locator(".day-assignments select")
+      .evaluateAll((els) => els.map((el) => el.value)),
+    [...pairs, ...pairs.slice(0, 2)],
+  );
+  await click("Close");
+  await text("Bench press");
+  await click("Edit split");
+  await modal()
+    .getByRole("button", { name: /^Muscle pairs/ })
+    .click();
+  const weekdayNames = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+  for (const day of weekdayNames) {
+    const toggle = modal().getByRole("button", { name: day, exact: true });
+    const checked = (await toggle.getAttribute("aria-pressed")) === "true";
+    if (checked !== ["Mon", "Wed", "Fri"].includes(day)) await toggle.click();
+  }
+  for (const [i, d] of ["Mon", "Wed", "Fri"].entries()) {
+    assert.equal(await dayMenu(d).inputValue(), pairs[i]);
+  }
+  await click("Save plan");
+  const pick = (day) =>
+    p.locator(".training .week").getByText(day, { exact: true }).click();
+  await pick("Mon");
+  await text("Lat pulldown");
+  await text("Hammer curl");
+  await pick("Wed");
+  await text("Bench press");
+  await text("Triceps pushdown");
+  await pick("Fri");
+  await text("Leg press");
+  await text("Dead bug");
+  await click("Edit");
+  await field("Custom exercise").fill("Friday movement");
+  await click("Add");
+  await click("Save exercises");
+  await click("Change Plan");
+  await dayMenu("Fri").selectOption("Chest & Triceps");
+  await click("Save plan");
+  await text("Triceps pushdown");
+  assert.equal(await p.getByText("Friday movement").count(), 0);
+  await click("Edit split");
+  await splitMenu().selectOption("Custom");
+  for (const [i, d] of ["Mon", "Wed", "Fri"].entries()) {
+    await dayMenu(d).selectOption(pairs[i]);
+  }
+  await p.setViewportSize({ width: 320, height: 640 });
+  assert.ok(await modal().evaluate((el) => el.scrollWidth <= el.clientWidth));
+  await click("Save plan");
+  assert.deepEqual((await record()).studioTraining.assign, {
+    0: pairs[0],
+    2: pairs[1],
+    4: pairs[2],
+  });
+  await nav("Profile");
+  await p.getByText("Change Plan", { exact: true }).click();
+  await splitMenu().selectOption("Muscle pairs");
+  assert.equal(await dayMenu("Fri").inputValue(), "Chest & Triceps");
+  await dayMenu("Fri").selectOption("Legs & Core");
+  await click("Save plan");
+  await p.goto(address + "?view=plan");
+  await splitMenu().waitFor();
+  assert.equal(await splitMenu().inputValue(), "Muscle pairs");
+  await click("Close");
+  await pick("Fri");
+  await text("Friday movement");
+  console.log(
+    "PASS paired split, custom assignments, direct links, profile shortcut and separate exercises per focus",
+  );
+  await p.context().close();
+  p = await browser.newPage({
+    viewport: { width: 390, height: 844 },
+    serviceWorkers: "block",
+  });
+  init();
+  await p.goto(address + "?view=adapt");
+  await click("Shoulder injury");
+  await click("Review workout");
+  await modal().getByText("Leg curl", { exact: true }).waitFor();
+  await click("Save preferences");
+  await text("Adjusted for you");
+  const baseTraining = (await record()).studioTraining;
+  assert.ok(Object.values(baseTraining.custom).flat().includes("Bench press"));
+  await click("Exercises");
+  assert.equal(await p.locator(".exercise-tile").count(), 3);
+  await click("All demos");
+  assert.equal(await p.locator(".exercise-tile").count(), 45);
+  await click("My Plan");
+  await p.locator(".adjust-link").click();
+  await click("Shoulder injury");
+  await click("Review workout");
+  await click("Use original routine");
+  await text("Bench press");
+  assert.deepEqual((await record()).studioTraining, baseTraining);
+  await p.locator(".adjust-link").click();
+  await click("Recent surgery");
+  await click("Review workout");
+  await text("Individual guidance needed");
+  await click("Save preferences");
+  await text("Review needed");
+  assert.equal(await btn("Start Workout").count(), 0);
+  await click("Review limits");
+  await click("Recent surgery");
+  await click("High blood pressure");
+  await click("Review workout");
+  await click("Save preferences");
+  await click("Start Workout");
+  await click("Begin session");
+  await field("Minutes").fill("4");
+  await click("Log set");
+  const activeSession = (await record()).studioActive;
+  assert.equal(activeSession.items[0].name, "Cycling");
+  assert.deepEqual(activeSession.items[0].sets[0], {
+    weight: 0,
+    reps: 4,
+    unit: "min",
+  });
+  await click("Change Plan");
+  await splitMenu().selectOption("Muscle pairs");
+  await click("Save plan");
+  await click("Pause & save");
+  await click("Edit split");
+  assert.equal(await splitMenu().inputValue(), "Muscle pairs");
+  await click("Close");
+  await click("Resume Workout");
+  assert.deepEqual((await record()).studioActive, activeSession);
+  assert.deepEqual((await record()).trainingPrefs.conditions, [
+    "High blood pressure",
+  ]);
+  assert.deepEqual(
+    (await record()).studioTraining.variants[baseTraining.split].custom,
+    baseTraining.custom,
+  );
+  console.log(
+    "PASS workout adjustments, original routine restore, blocked suggestions and split edits during active and paused sessions",
+  );
+  await p.context().close();
   p = await browser.newPage({ serviceWorkers: "block" });
   init();
   const user = {
@@ -405,6 +555,33 @@ try {
   await text("Coach test answer");
   assert.equal(context, undefined);
   await click("Close");
+  await nav("Profile");
+  await p.getByText("Injuries & health", { exact: true }).click();
+  await click("Knee pain");
+  await click("Review workout");
+  await click("Save preferences");
+  await text("Saved to cloud");
+  assert.deepEqual(row.data.trainingPrefs.conditions, ["Knee pain"]);
+  await click("Change Plan");
+  await splitMenu().selectOption("Muscle pairs");
+  await click("Save plan");
+  await text("Saved to cloud");
+  assert.equal(row.revision, 8);
+  assert.equal(row.data.studioTraining.split, "Muscle pairs");
+  assert.equal(row.data.extra, "preserved");
+  assert.equal(Object.values(row.data.meals)[0][0].cal, 180);
+  await nav("Home");
+  await p.locator(".coach-banner").click();
+  await modal().getByRole("checkbox").check();
+  await field("Question").fill("Check progress");
+  await click("Send");
+  await text("Coach test answer");
+  assert.ok(context.workout);
+  assert.doesNotMatch(
+    JSON.stringify(context),
+    /Knee pain|conditions|trainingPrefs|healthnotes/,
+  );
+  await click("Close");
   await click("Reminders");
   await text("No reminders yet. Tap Add Reminder to create one.");
   await click("+ Add Reminder");
@@ -417,7 +594,7 @@ try {
   await click("+ 250 ml");
   await click("Save water");
   await p.getByRole("alert").waitFor();
-  assert.equal(row.revision, 6);
+  assert.equal(row.revision, 8);
   console.log(
     "PASS mocked sign-in, authenticated scan review, coach privacy and revision conflict",
   );

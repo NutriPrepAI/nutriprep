@@ -86,9 +86,9 @@ test("Gemini portions rescale all nutrient totals and reject malformed food", ()
     assert.throws(() => estimate({ items: [{ ...item, ...partial }] }));
   assert.throws(() => estimate({ isFood: false, items: [item] }));
 });
-test("nine workout splits, rest days and restrictions", () => {
+test("ten workout splits, rest days and restrictions", () => {
   const s = normalise({});
-  assert.equal(Object.keys(splits).length, 9);
+  assert.equal(Object.keys(splits).length, 10);
   for (const split of Object.keys(splits)) {
     s.studioTraining.split = split;
     assert.ok(plan(s, 0).items.length > 0);

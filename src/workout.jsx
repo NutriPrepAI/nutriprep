@@ -34,6 +34,8 @@ import {
   delta,
   plan,
   splits,
+  musclePairs,
+  trainingFocus,
   active,
   lookup,
   movements,
@@ -43,6 +45,8 @@ import {
 } from "./model";
 import { DemoIcon, ExerciseGuide, exercisePoster } from "./exerciseGuide";
 import { warm } from "./catalog";
+import { Adjustments, AdjustButton, PlanGuidance } from "./adjustments";
+import { preferences, tailoredPool, unitFor } from "./adaptations";
 const groupNames = [...new Set(movements.map((x) => x.group))];
 const equipment = [...new Set(movements.map((x) => x.equipment))];
 const picture = (x) =>
@@ -62,6 +66,9 @@ const picture = (x) =>
     }[x.group] || "press") +
     ".jpg";
 const detail = {
+  "Back & Biceps": "Rows and curls",
+  "Chest & Triceps": "Presses and triceps work",
+  "Legs & Core": "Lower body and core stability",
   Push: "Chest, shoulders & triceps",
   Pull: "Back & biceps",
   Upper: "Chest, back, shoulders & arms",
@@ -69,19 +76,21 @@ const detail = {
   Legs: "Quads, hamstrings & glutes",
 };
 const targets = (x, s) =>
-  (x.target || 3) +
-  " sets · " +
+  ((x.target || 3) === 1 ? "1 set · " : (x.target || 3) + " sets · ") +
   (x.reps ||
-    (x.name === "Plank"
-      ? "30 sec"
-      : s.trainingPrefs?.goal === "Strength"
-        ? "6–8 reps"
-        : "8–12 reps"));
+    (x.name === "Cycling"
+      ? "Easy minutes"
+      : x.name === "Plank"
+        ? "30 sec"
+        : s.trainingPrefs?.goal === "Strength"
+          ? "6–8 reps"
+          : "8–12 reps"));
 const getDay = (s, day) => (day === weekday(localDay()) ? "Today" : days[day]);
 export function WorkoutHero({ home, p, day, onStart }) {
   const { s, go, open, date } = useApp(),
     a = active(s);
   const title = a?.day || p.focus;
+  const adjusted = a ? a.adjusted : p.adjusted;
   return (
     <section className={"workout-hero " + (home ? "home-hero" : "")}>
       <div>
@@ -102,17 +111,25 @@ export function WorkoutHero({ home, p, day, onStart }) {
         <p>
           {p.blocked
             ? "Personal plan required"
-            : detail[title] ||
-              (!p.items.length && !a
-                ? "Take time to recharge."
-                : "Strength training")}
+            : adjusted
+              ? "Light effort · Comfortable range"
+              : detail[title] ||
+                (!p.items.length && !a
+                  ? "Take time to recharge."
+                  : "Strength training")}
         </p>
         {(a || p.items.length > 0) && (
           <div className="inline meta">
             <Clock3 />
-            {s.trainingPrefs?.duration || 45} min <span>·</span>
+            {adjusted
+              ? "Self-paced"
+              : (s.trainingPrefs?.duration || 45) + " min"}{" "}
+            <span>·</span>
             <Dumbbell />
-            {a?.items.length || p.items.length} exercises
+            {a?.items.length || p.items.length}{" "}
+            {(a?.items.length || p.items.length) === 1
+              ? "exercise"
+              : "exercises"}
           </div>
         )}
         <Button
@@ -126,7 +143,9 @@ export function WorkoutHero({ home, p, day, onStart }) {
               ? "Start Workout"
               : home
                 ? "View Plan"
-                : "Change Plan"}
+                : p.blocked
+                  ? "Review limits"
+                  : "Change Plan"}
         </Button>
       </div>
       {home && (
@@ -142,11 +161,17 @@ export function WorkoutHero({ home, p, day, onStart }) {
   );
 }
 function Exercises({ select }) {
-  const { open } = useApp(),
+  const { open, s } = useApp(),
+    [all, showAll] = useState(false),
     [search, setSearch] = useState(""),
     [group, setGroup] = useState("All"),
     [gear, setGear] = useState("All");
-  const list = movements.filter(
+  const profile = preferences(s);
+  const pool =
+    profile.enabled && (!all || select)
+      ? tailoredPool(s, movements, profile)
+      : movements;
+  const list = pool.filter(
     (x) =>
       (group === "All" || x.group === group) &&
       (gear === "All" || x.equipment === gear) &&
@@ -154,6 +179,20 @@ function Exercises({ select }) {
   );
   return (
     <div>
+      {profile.enabled && (
+        <div className="spread pool-notice">
+          <small>
+            {all
+              ? "Full library · Some movements are outside your limits."
+              : "Filtered by your limits and equipment"}
+          </small>
+          {!select && (
+            <button className="link" onClick={() => showAll(!all)}>
+              {all ? "My options" : "All demos"}
+            </button>
+          )}
+        </div>
+      )}
       <div className="exercise-filters">
         <Field
           label="Find an exercise"
@@ -218,6 +257,11 @@ function Exercises({ select }) {
     </div>
   );
 }
+const setLabel = (set) =>
+  (set.unit === "min" ? "" : (set.weight || 0) + " kg × ") +
+  set.reps +
+  " " +
+  (set.unit || "reps");
 function HistoryList() {
   const { s } = useApp();
   const records = [...s.studioSessions, ...s.work].sort((a, b) =>
@@ -236,9 +280,7 @@ function HistoryList() {
             {sets.map((v, k) => (
               <p className="spread" key={k}>
                 <span>{v.name}</span>
-                <b>
-                  {v.weight || 0} kg × {v.reps} {v.unit || "reps"}
-                </b>
+                <b>{setLabel(v)}</b>
               </p>
             ))}
           </details>
@@ -256,16 +298,18 @@ export function Workout() {
     a = active(s);
   const start = () => {
     if (a) pause(false);
-    else open({ id: p.items.length ? "start" : "plan", day });
+    else
+      open({
+        id: p.items.length ? "start" : p.blocked ? "adapt" : "plan",
+        day,
+      });
   };
   return (
     <>
       <PageTop title="Workout">
-        {!a && (
-          <Button icon={SquarePen} onClick={() => open({ id: "plan", day })}>
-            Change Plan
-          </Button>
-        )}
+        <Button icon={SquarePen} onClick={() => open({ id: "plan", day })}>
+          Change Plan
+        </Button>
       </PageTop>
       <Tabs
         items={["My Plan", "Exercises", "History"]}
@@ -284,11 +328,20 @@ export function Workout() {
         <div className="columns training">
           <div className="stack">
             <section className="card stack">
-              <div>
-                <h2>My Training Plan</h2>
-                <small>
-                  {s.studioTraining.split} · {s.studioTraining.days.length} days
-                </small>
+              <div className="spread">
+                <div>
+                  <h2>My Training Plan</h2>
+                  <small>
+                    {s.studioTraining.split} · {s.studioTraining.days.length}{" "}
+                    days
+                  </small>
+                </div>
+                <button
+                  className="link"
+                  onClick={() => open({ id: "plan", day })}
+                >
+                  Edit split <ChevronRight />
+                </button>
               </div>
               <div className="week">
                 {days.map((n, i) => (
@@ -298,34 +351,58 @@ export function Workout() {
                     onClick={() => setDay(i)}
                   >
                     <b>{n}</b>
-                    <small>{plan(s, i).focus.split(/[ &]/)[0]}</small>
+                    <small>
+                      {plan(s, i)
+                        .focus.split(/[ &]/)[0]
+                        .replace(/^Alternatives$/, "Alt.")}
+                    </small>
                   </button>
                 ))}
               </div>
+              <AdjustButton day={day} />
             </section>
             <WorkoutHero p={p} day={day} onStart={start} />
-            <details className="card warmup">
-              <summary>Warm-up · 5–10 min</summary>
-              <p>
-                Start with easy movement, then do lighter practice sets. Stop
-                for pain, dizziness or unusual breathlessness.
-              </p>
-              {[...new Set(p.items.map((x) => x.group))]
-                .filter((g) => warm[g])
-                .map((g) => (
-                  <small key={g}>
-                    {g} · {warm[g]}
+            {!p.blocked && (
+              <details className="card warmup">
+                <summary>Warm-up · 5–10 min</summary>
+                <p>
+                  Start with easy movement, then do lighter practice sets. Stop
+                  for pain, dizziness or unusual breathlessness.
+                </p>
+                {p.adjusted ? (
+                  <small>
+                    Use only comfortable movements you already tolerate. Follow
+                    your clinician’s limits and take extra time as needed.
                   </small>
-                ))}
-            </details>
+                ) : (
+                  [...new Set(p.items.map((x) => x.group))]
+                    .filter((g) => warm[g])
+                    .map((g) => (
+                      <small key={g}>
+                        {g} · {warm[g]}
+                      </small>
+                    ))
+                )}
+              </details>
+            )}
           </div>
           <section className="card">
             <SectionTitle
-              action="Edit"
-              onClick={() => open({ id: "editPlan", day })}
+              action={p.adjusted ? "Adjust" : "Edit"}
+              onClick={() =>
+                open({ id: p.adjusted ? "adapt" : "editPlan", day })
+              }
             >
               {days[day]} · {p.focus}
             </SectionTitle>
+            <PlanGuidance p={p} />
+            {p.missing && (
+              <p>
+                No {p.missing.join(" or ").toLowerCase()} exercises match your
+                equipment. Use Change Plan to review your equipment or Edit to
+                add a movement.
+              </p>
+            )}
             {p.items.map((x, i) => (
               <Row
                 key={i}
@@ -337,7 +414,7 @@ export function Workout() {
                 {x.name}
               </Row>
             ))}
-            {!p.items.length && (
+            {!p.items.length && !p.adjusted && !p.missing && (
               <p>
                 {p.blocked
                   ? "Health restrictions are recorded. Build a custom routine with exercises cleared by your clinician."
@@ -358,11 +435,13 @@ export function Workout() {
   );
 }
 function switchSplit(p, split) {
+  if (p.split === split) return p;
   const variants = {
     ...p.variants,
     [p.split]: {
       assign: p.assign || {},
       custom: p.custom,
+      focusWorkouts: p.focusWorkouts,
       ignoreLegacy: p.ignoreLegacy || false,
     },
   };
@@ -370,13 +449,32 @@ function switchSplit(p, split) {
     ...p,
     variants,
     split,
+    focusWorkouts: undefined,
     ...(variants[split] || { assign: {}, custom: {}, ignoreLegacy: true }),
   };
 }
 function PlanEditor() {
-  const { s, change, dismiss } = useApp(),
-    [p, set] = useState(s.studioTraining),
+  const { s, modal, change, dismiss } = useApp(),
+    [p, set] = useState(() =>
+      modal.pairs
+        ? switchSplit(s.studioTraining, "Muscle pairs")
+        : s.studioTraining,
+    ),
     [error, setError] = useState("");
+  const paired = p.split === "Muscle pairs";
+  const custom = p.split === "Custom";
+  function assignDay(i, focus) {
+    const assign = { ...p.assign, [i]: focus };
+    const exercises =
+      p.custom[i] ?? (p.ignoreLegacy ? null : s.customWorkouts?.[i]);
+    if (exercises && !p.focusWorkouts?.[i]) {
+      // Keep previously edited days available when switching back to that focus.
+      const saved = { [trainingFocus(p, i)]: exercises };
+      set({ ...p, assign, focusWorkouts: { ...p.focusWorkouts, [i]: saved } });
+    } else {
+      set({ ...p, assign });
+    }
+  }
   const prefs = s.trainingPrefs || {};
   const [eq, setEq] = useState(prefs.equipment || equipment);
   const toggle = (list, v) =>
@@ -409,12 +507,32 @@ function PlanEditor() {
   return (
     <Modal title="Change Plan">
       <form onSubmit={submit}>
+        {active(s) && (
+          <small>
+            Your current exercises and logged sets stay in this session. A new
+            split applies to future workouts.
+          </small>
+        )}
         <Select
           label="Training split"
           items={choices}
           value={p.split}
           onChange={(e) => set(switchSplit(p, e.target.value))}
         />
+        {!paired && !custom && (
+          <button
+            type="button"
+            className="pair-shortcut"
+            onClick={() => set(switchSplit(p, "Muscle pairs"))}
+          >
+            <Dumbbell />
+            <span className="grow">
+              <b>Muscle pairs</b>
+              <small>{musclePairs.join(" · ")}</small>
+            </span>
+            <ChevronRight className="arrow" />
+          </button>
+        )}
         <span>Training days</span>
         <div className="week">
           {days.map((d, i) => (
@@ -428,26 +546,42 @@ function PlanEditor() {
             </button>
           ))}
         </div>
-        {p.split === "Custom" &&
-          p.days.map((i) => (
-            <Select
-              key={i}
-              label={days[i]}
-              items={[
-                "Full body",
-                "Push",
-                "Pull",
-                "Upper",
-                "Lower",
-                "Arms",
-                ...groupNames,
-              ]}
-              value={p.assign?.[i] || "Full body"}
-              onChange={(e) =>
-                set({ ...p, assign: { ...p.assign, [i]: e.target.value } })
-              }
-            />
-          ))}
+        {(custom || paired) && (
+          <div className="day-assignments">
+            <b>{paired ? "Muscle pairs" : "Daily focus"}</b>
+            <small>
+              {paired
+                ? "Each training day gets a pair. Tap a day’s menu to change it."
+                : "Choose a muscle, a pair or a full routine for each day."}
+            </small>
+            {p.days.map((i) => (
+              <Select
+                key={i}
+                label={days[i]}
+                items={
+                  paired
+                    ? musclePairs
+                    : [
+                        ...new Set([
+                          ...musclePairs,
+                          "Full body",
+                          "Push",
+                          "Pull",
+                          "Upper",
+                          "Lower",
+                          "Arms",
+                          ...splits.Arnold,
+                          ...groupNames,
+                          trainingFocus(p, i),
+                        ]),
+                      ]
+                }
+                value={trainingFocus(p, i)}
+                onChange={(e) => assignDay(i, e.target.value)}
+              />
+            ))}
+          </div>
+        )}
         {p.split !== s.studioTraining.split && (
           <small>
             Custom exercises stay with their split. Switch back to use them
@@ -513,9 +647,11 @@ function PlanEditor() {
           Export calendar reminders
         </Button>
         <Message>{error}</Message>
-        <Button className="primary" type="submit">
-          Save plan
-        </Button>
+        <div className="review-footer">
+          <Button className="primary full" type="submit">
+            Save plan
+          </Button>
+        </div>
       </form>
     </Modal>
   );
@@ -568,9 +704,15 @@ function EditExercises({ day }) {
         onClick={() => {
           change((d) => {
             const p = d.studioTraining;
-            p.custom[day] = items;
             if (!p.days.includes(day)) p.days.push(day);
             p.days.sort();
+            if (p.split === "Muscle pairs" || p.split === "Custom") {
+              p.focusWorkouts ??= {};
+              p.focusWorkouts[day] ??= {};
+              p.focusWorkouts[day][trainingFocus(p, day)] = items;
+            } else {
+              p.custom[day] = items;
+            }
           }, "Exercises saved");
           dismiss();
         }}
@@ -623,7 +765,15 @@ function Session({ a, pause }) {
       speechSynthesis.speak(new SpeechSynthesisUtterance("Rest complete"));
   }, [left, a.restUntil]);
   const edit = (fn) => change((d) => fn(active(d)));
-  const last = x.sets.at(-1) || prev?.sets.at(-1);
+  const last = x.sets.at(-1) || (x.light ? null : prev?.sets.at(-1));
+  const cycling = x.name === "Cycling";
+  const profile = preferences(s);
+  const outdated =
+    profile.enabled &&
+    (!x.light ||
+      !tailoredPool(s, movements, profile).some(
+        (item) => item.name === x.name,
+      ));
   return (
     <div className="columns">
       <section className="card stack">
@@ -642,65 +792,89 @@ function Session({ a, pause }) {
           Exercise {a.index + 1} of {a.items.length}
         </span>
         <h2>{x.name}</h2>
-        <button className="link" onClick={() => open({ id: "exercise", x })}>
-          {exercisePoster(x.name) ? (
-            <>
-              <Play fill="currentColor" /> Watch demo
-            </>
-          ) : (
-            "Exercise guide"
-          )}
-        </button>
-        <small>
-          {targets(x, s)} · {x.guide || lookup(x.name).guide}
-        </small>
-        <small>
-          Previous session ·{" "}
-          {prev
-            ? prev.sets.map((z) => z.weight + " kg × " + z.reps).join(", ")
-            : "No previous sets"}
-        </small>
-        <form
-          key={a.index + "-" + x.sets.length}
-          onSubmit={(e) => {
-            e.preventDefault();
-            const fields = Object.fromEntries(new FormData(e.target));
-            edit((rec) => {
-              rec.items[rec.index].sets.push({
-                weight: +fields.weight,
-                reps: +fields.reps,
-                unit: x.name === "Plank" ? "sec" : "reps",
-              });
-              rec.restUntil = Date.now() + 90000;
-            });
-            tick(Date.now());
-          }}
-        >
-          <div className="pair">
-            <Field
-              label="Weight (kg)"
-              name="weight"
-              type="number"
-              required
-              defaultValue={last?.weight ?? 0}
-              min="0"
-              max="1000"
-              step="any"
-            />
-            <Field
-              label={x.name === "Plank" ? "Seconds" : "Reps"}
-              name="reps"
-              required
-              type="number"
-              defaultValue={last?.reps ?? 10}
-              min="1"
-              max="3600"
-            />
-          </div>
-          <Button type="submit" className="primary" icon={Plus}>
-            Log set
-          </Button>
-        </form>
+        {outdated ? (
+          <p className="warning">
+            Your limits changed. Skip this movement or finish the workout to
+            review your plan.
+          </p>
+        ) : (
+          <>
+            <button
+              className="link"
+              onClick={() => open({ id: "exercise", x })}
+            >
+              {exercisePoster(x.name) ? (
+                <>
+                  <Play fill="currentColor" /> Watch demo
+                </>
+              ) : (
+                "Exercise guide"
+              )}
+            </button>
+            <small>
+              {targets(x, s)} · {x.guide || lookup(x.name).guide}
+            </small>
+            <small>
+              Previous session ·{" "}
+              {prev ? prev.sets.map(setLabel).join(", ") : "No previous sets"}
+            </small>
+            <form
+              key={a.index + "-" + x.sets.length}
+              onSubmit={(e) => {
+                e.preventDefault();
+                const fields = Object.fromEntries(new FormData(e.target));
+                edit((rec) => {
+                  rec.items[rec.index].sets.push({
+                    weight: cycling ? 0 : +fields.weight,
+                    reps: +fields.reps,
+                    unit: unitFor(x.name),
+                  });
+                  rec.restUntil = Date.now() + 90000;
+                });
+                tick(Date.now());
+              }}
+            >
+              <div className={cycling ? "" : "pair"}>
+                {!cycling && (
+                  <Field
+                    label="Weight (kg)"
+                    name="weight"
+                    type="number"
+                    required
+                    defaultValue={last?.weight ?? 0}
+                    min="0"
+                    max="1000"
+                    step="any"
+                  />
+                )}
+                <Field
+                  label={
+                    cycling
+                      ? "Minutes"
+                      : x.name === "Plank"
+                        ? "Seconds"
+                        : "Reps"
+                  }
+                  name="reps"
+                  required
+                  type="number"
+                  defaultValue={
+                    cycling
+                      ? last?.unit === "min"
+                        ? last.reps
+                        : 3
+                      : (last?.reps ?? (x.light ? 6 : 10))
+                  }
+                  min="1"
+                  max="3600"
+                />
+              </div>
+              <Button type="submit" className="primary" icon={Plus}>
+                Log set
+              </Button>
+            </form>
+          </>
+        )}
         {left > 0 && (
           <div className="spread">
             <span className="inline">
@@ -720,7 +894,7 @@ function Session({ a, pause }) {
         )}
         {x.sets.map((set, i) => (
           <div className="spread" key={i}>
-            Set {i + 1} · {set.weight} kg × {set.reps} {set.unit || "reps"}
+            Set {i + 1} · {setLabel(set)}
             <button
               aria-label="Remove set"
               className="icon"
@@ -784,6 +958,7 @@ export function WorkoutDialog() {
     dismiss,
     go,
   } = useApp();
+  if (id === "adapt") return <Adjustments />;
   if (id === "plan") return <PlanEditor />;
   if (id === "editPlan") return <EditExercises day={day} />;
   if (id === "exercise") return <ExerciseGuide key={x.name} x={x} />;
@@ -795,7 +970,11 @@ export function WorkoutDialog() {
             change((d) => {
               const a = active(d),
                 item = a.items[a.index],
-                next = { ...v, sets: [], target: item.target || 3 };
+                next = {
+                  ...v,
+                  sets: [],
+                  target: v.light ? 1 : item.target || 3,
+                };
               if (item.sets.length) a.items.splice(++a.index, 0, next);
               else a.items[a.index] = next;
             });
@@ -824,7 +1003,13 @@ export function WorkoutDialog() {
         <div className="stack">
           <p>
             {sets.length} sets logged ·{" "}
-            {sets.reduce((v, x) => v + x.weight * x.reps, 0)} kg total volume
+            {sets.reduce(
+              (v, x) =>
+                v +
+                (x.unit && x.unit !== "reps" ? 0 : (x.weight || 0) * x.reps),
+              0,
+            )}{" "}
+            kg total volume
           </p>
           <Button
             className="primary"
@@ -851,7 +1036,12 @@ export function WorkoutDialog() {
   return (
     <Modal title={p.focus + " workout"}>
       <div className="stack">
-        <p>Warm up for 5–10 minutes. Stop if you feel pain or dizziness.</p>
+        <PlanGuidance p={p} />
+        <p>
+          {p.adjusted
+            ? "Only start if you are symptom-free at rest and cleared for light exercise. Warm up gradually. Stop for pain, dizziness, chest discomfort or unusual breathlessness."
+            : "Warm up for 5–10 minutes. Stop if you feel pain or dizziness."}
+        </p>
         {p.items.map((it, i) => (
           <div key={i} className="spread">
             <b>{it.name}</b>
@@ -861,6 +1051,7 @@ export function WorkoutDialog() {
         <Button
           icon={Play}
           className="primary"
+          disabled={p.blocked || !p.items.length}
           onClick={() => {
             if (!active(s))
               change((d) => {
@@ -868,6 +1059,7 @@ export function WorkoutDialog() {
                   date: new Date().toISOString(),
                   localDate: localDay(),
                   day: p.focus,
+                  adjusted: !!p.adjusted,
                   items: p.items.map((it) => ({ ...it, sets: [] })),
                   index: 0,
                 };

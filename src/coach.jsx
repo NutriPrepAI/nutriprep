@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from "react";
 import {
   Utensils,
   Dumbbell,
+  HeartPulse,
   Flame,
   ChartNoAxesColumn,
   MessageCircle,
@@ -42,12 +43,14 @@ export function Coach() {
     if (/injury|pain|medical|illness|pregnan|dizz/i.test(q))
       return "Stop training if you feel unwell. Get advice from a qualified health professional before resuming.";
     if (/train|workout|exercise|gym/i.test(q))
-      return p.items.length
-        ? p.focus +
+      return p.blocked
+        ? "Open Workout → Injuries & health to review your limits. Use a clinician’s guidance before starting a new routine."
+        : p.items.length
+          ? p.focus +
             " is scheduled. Start with 5–10 minutes of easy movement. Your plan includes " +
             p.items.map((x) => x.name).join(", ") +
             ". Open Workout to adjust your plan or log sets."
-        : "No exercises are scheduled for this day. Check your plan under Workout.";
+          : "No exercises are scheduled for this day. Check your plan under Workout.";
     if (/meal|food|lunch|dinner|eat|protein/i.test(q))
       return (
         "Your diary shows " +
@@ -142,6 +145,7 @@ export function Coach() {
   const prompts = [
     [Utensils, "Analyse my meal photo", () => open({ id: "scan" })],
     [Dumbbell, "Create a workout plan", () => open({ id: "plan" })],
+    [HeartPulse, "Adjust for injuries or health", () => open({ id: "adapt" })],
     [
       Flame,
       "Suggest meals for my goal",
@@ -181,7 +185,9 @@ export function Coach() {
                 <Row
                   key={i}
                   icon={Icon}
-                  color={["cyan", "blue", "orange", "purple", "cyan"][i]}
+                  color={
+                    ["cyan", "blue", "green", "orange", "purple", "cyan"][i]
+                  }
                   onClick={fn}
                 >
                   {label}
