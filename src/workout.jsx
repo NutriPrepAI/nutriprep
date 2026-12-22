@@ -41,14 +41,12 @@ import {
   sessionDay,
   restricted,
 } from "./model";
-import { movementPhotos } from "./movementPhotos";
+import { DemoIcon, ExerciseGuide, exercisePoster } from "./exerciseGuide";
 import { warm } from "./catalog";
 const groupNames = [...new Set(movements.map((x) => x.group))];
 const equipment = [...new Set(movements.map((x) => x.equipment))];
-const guidePhotos = (x) =>
-  movementPhotos[x.name]?.map((file) => "./assets/exercises/" + file);
 const picture = (x) =>
-  guidePhotos(x)?.[0] ||
+  exercisePoster(x.name) ||
   "./assets/" +
     ({
       Chest: "press",
@@ -146,15 +144,17 @@ export function WorkoutHero({ home, p, day, onStart }) {
 function Exercises({ select }) {
   const { open } = useApp(),
     [search, setSearch] = useState(""),
-    [group, setGroup] = useState("All");
+    [group, setGroup] = useState("All"),
+    [gear, setGear] = useState("All");
   const list = movements.filter(
     (x) =>
       (group === "All" || x.group === group) &&
+      (gear === "All" || x.equipment === gear) &&
       x.name.toLowerCase().includes(search.toLowerCase()),
   );
   return (
     <div>
-      <div className="pair">
+      <div className="exercise-filters">
         <Field
           label="Find an exercise"
           placeholder="Search"
@@ -168,17 +168,52 @@ function Exercises({ select }) {
           value={group}
           onChange={(e) => setGroup(e.target.value)}
         />
+        <Select
+          label="Equipment"
+          items={["All", ...equipment]}
+          value={gear}
+          onChange={(e) => setGear(e.target.value)}
+        />
       </div>
-      {list.map((x) => (
-        <Row
-          key={x.name}
-          image={picture(x)}
-          sub={x.group + " · " + x.equipment}
-          onClick={() => (select ? select(x) : open({ id: "exercise", x }))}
-        >
-          {x.name}
-        </Row>
-      ))}
+      {select ? (
+        list.map((x) => (
+          <Row
+            key={x.name}
+            image={picture(x)}
+            sub={x.group + " · " + x.equipment}
+            onClick={() => select(x)}
+          >
+            {x.name}
+          </Row>
+        ))
+      ) : (
+        <>
+          <div className="spread library-title">
+            <h2>Exercise library</h2>
+            <small aria-live="polite">
+              {list.length} {list.length === 1 ? "demo" : "demos"}
+            </small>
+          </div>
+          <div className="exercise-grid">
+            {list.map((x) => (
+              <button
+                key={x.name}
+                className="exercise-tile"
+                onClick={() => open({ id: "exercise", x })}
+              >
+                <span className="exercise-frame">
+                  <img src={picture(x)} loading="lazy" alt="" />
+                  <DemoIcon />
+                </span>
+                <b>{x.name}</b>
+                <small>
+                  {x.group} · {x.equipment}
+                </small>
+              </button>
+            ))}
+          </div>
+        </>
+      )}
       {!list.length && <p>No matching exercises.</p>}
     </div>
   );
@@ -238,7 +273,7 @@ export function Workout() {
         onChange={setWorkTab}
       />
       {workTab === "Exercises" ? (
-        <section className="card medium">
+        <section className="exercise-library">
           <Exercises />
         </section>
       ) : workTab === "History" ? (
@@ -296,6 +331,7 @@ export function Workout() {
                 key={i}
                 image={picture(x)}
                 sub={targets(x, s)}
+                right={exercisePoster(x.name) && <DemoIcon />}
                 onClick={() => open({ id: "exercise", x })}
               >
                 {x.name}
@@ -607,7 +643,13 @@ function Session({ a, pause }) {
         </span>
         <h2>{x.name}</h2>
         <button className="link" onClick={() => open({ id: "exercise", x })}>
-          Exercise guide
+          {exercisePoster(x.name) ? (
+            <>
+              <Play fill="currentColor" /> Watch demo
+            </>
+          ) : (
+            "Exercise guide"
+          )}
         </button>
         <small>
           {targets(x, s)} · {x.guide || lookup(x.name).guide}
@@ -744,40 +786,7 @@ export function WorkoutDialog() {
   } = useApp();
   if (id === "plan") return <PlanEditor />;
   if (id === "editPlan") return <EditExercises day={day} />;
-  if (id === "exercise")
-    return (
-      <Modal title={x.name}>
-        <div className="stack">
-          {guidePhotos(x) ? (
-            <div className="sequence">
-              {guidePhotos(x).map((url, i) => (
-                <img
-                  key={url}
-                  className="preview"
-                  src={url}
-                  alt={x.name + " position " + (i + 1)}
-                />
-              ))}
-            </div>
-          ) : null}
-          <b>
-            {x.targetMuscle || x.group} · {x.equipment}
-          </b>
-          <p>{x.guide || "Follow your personal training instructions."}</p>
-          <a
-            className="btn"
-            href={
-              "https://www.youtube.com/results?search_query=" +
-              encodeURIComponent(x.name + " proper form technique")
-            }
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Find technique videos
-          </a>
-        </div>
-      </Modal>
-    );
+  if (id === "exercise") return <ExerciseGuide key={x.name} x={x} />;
   if (id === "swap")
     return (
       <Modal title="Choose replacement">

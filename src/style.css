@@ -1870,3 +1870,225 @@ dialog::backdrop {
     padding-block: 20px;
   }
 }
+
+/* Workout library and in-session demonstrations */
+.exercise-filters,
+.exercise-grid {
+  display: grid;
+  gap: 14px;
+}
+.exercise-filters {
+  grid-template-columns: 2fr 1fr 1fr;
+}
+dialog .exercise-filters {
+  grid-template-columns: 1fr 1fr;
+}
+dialog .exercise-filters label:first-child {
+  grid-column: 1 / -1;
+}
+.library-title {
+  margin: 24px 0 14px;
+}
+.exercise-grid {
+  grid-template-columns: repeat(4, 1fr);
+}
+.exercise-tile {
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+  border-radius: 16px;
+  background: linear-gradient(126deg, #13283d, #0e1b2c);
+  border: 1px solid var(--line);
+  overflow: hidden;
+}
+.exercise-frame {
+  position: relative;
+  display: block;
+  width: 100%;
+  background: #081423;
+}
+.exercise-frame img,
+.demo-player video,
+.demo-player > img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16/9;
+}
+.exercise-frame img {
+  object-fit: cover;
+}
+.demo-icon {
+  display: grid;
+  place-items: center;
+  color: var(--accent);
+  width: 32px;
+  height: 32px;
+  flex: none;
+  background: #071626db;
+  border: 1px solid #3ac8ff91;
+  border-radius: 50%;
+  padding-left: 2px;
+}
+.exercise-frame .demo-icon {
+  position: absolute;
+  bottom: 8px;
+  right: 8px;
+  color: white;
+  border-color: #ffffff8a;
+}
+.exercise-tile:hover,
+.exercise-tile:focus-visible {
+  border-color: var(--accent);
+}
+.exercise-tile:is(:hover, :focus-visible) .demo-icon {
+  background: var(--blue);
+}
+.exercise-tile b {
+  padding: 12px 14px 4px;
+}
+.exercise-tile small {
+  padding: 0 14px 13px;
+}
+.row:has(.demo-icon) .arrow {
+  display: none;
+}
+.training .row .thumb,
+dialog .exercise-filters ~ .row .thumb {
+  width: 72px;
+  height: 46px;
+}
+dialog:has(.exercise-guide) {
+  width: min(590px, 94%, max(480px, 68dvh));
+}
+.exercise-guide .sequence {
+  grid-template-columns: 1fr 1fr;
+}
+.demo-icon svg {
+  width: 15px;
+  height: 15px;
+}
+.demo-controls svg {
+  width: 17px;
+  height: 17px;
+}
+.exercise-guide .tabs {
+  width: 100%;
+  margin: 0;
+}
+.demo-player {
+  overflow: hidden;
+  border: 1px solid #294158;
+  border-radius: 15px;
+  background: #071423;
+}
+.demo-player video {
+  background: #030911;
+}
+.demo-controls,
+.demo-error {
+  padding: 6px 8px;
+}
+.demo-controls > div {
+  display: flex;
+  gap: 3px;
+}
+.demo-controls button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 48px;
+  min-height: 36px;
+  border-radius: 9px;
+  gap: 6px;
+  color: #c4d2e5;
+  font-size: 13px;
+  padding: 0 9px;
+}
+.demo-controls button[aria-pressed="true"] {
+  color: #51ceff;
+  background: #10334f;
+}
+.demo-error .btn {
+  flex-shrink: 0;
+}
+.exercise-tags {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 14px;
+}
+.exercise-tags span {
+  padding: 5px 10px;
+  border: 1px solid #204867;
+  border-radius: 16px;
+  color: #55ccff;
+  background: #0b2840;
+  font-size: 12px;
+  font-weight: 560;
+}
+.exercise-steps {
+  list-style: none;
+  padding-left: 0;
+  font-size: 14px;
+}
+.exercise-steps li {
+  display: flex;
+  gap: 12px;
+  counter-increment: step;
+  line-height: 1.5;
+}
+.exercise-steps li + li,
+.exercise-history + .exercise-history {
+  padding-top: 12px;
+  margin-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.exercise-steps li:before {
+  content: counter(step);
+  display: grid;
+  place-items: center;
+  background: #0a3656;
+  color: #5ed4ff;
+  font-weight: 660;
+  font-size: 12px;
+  width: 24px;
+  height: 24px;
+  flex: none;
+  border-radius: 50%;
+}
+.demo-credit {
+  font-size: 11px;
+}
+.demo-credit a {
+  color: inherit;
+}
+@media (max-width: 960px) {
+  .exercise-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+@media (max-width: 740px) {
+  .exercise-filters,
+  .exercise-grid {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 11px;
+  }
+  .exercise-filters label:first-child {
+    grid-column: 1 / -1;
+  }
+  .exercise-tile b {
+    font-size: 14px;
+    padding: 10px 10px 4px;
+  }
+  .exercise-tile small {
+    font-size: 11.5px;
+    padding: 0 10px 10px;
+  }
+  .exercise-frame .demo-icon {
+    bottom: 6px;
+    right: 6px;
+    width: 27px;
+    height: 27px;
+  }
+}

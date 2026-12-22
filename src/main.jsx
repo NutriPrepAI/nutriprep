@@ -285,14 +285,16 @@ function Studio({ account, status, exit }) {
   const { user, queue } = account;
   const [s, set] = useState(account.data),
     state = useRef(s);
-  const [tab, setTab] = useState("Home"),
+  const showExercises =
+    new URLSearchParams(location.search).get("view") === "exercises";
+  const [tab, setTab] = useState(showExercises ? "Workout" : "Home"),
     [date, setDate] = useState(localDay),
     [modal, open] = useState(
       user && !Object.keys(s.settings).length ? { id: "goals" } : null,
     );
   const [toast, notify] = useState(""),
     [foodTab, setFoodTab] = useState("Diary"),
-    [workTab, setWorkTab] = useState("My Plan");
+    [workTab, setWorkTab] = useState(showExercises ? "Exercises" : "My Plan");
   const cfg = { ...defaults, ...s.settings };
   const dismiss = () => open(null);
   function change(f, message) {

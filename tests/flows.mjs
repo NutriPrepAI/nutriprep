@@ -1,3 +1,4 @@
+import { verifyPlayback } from "./playback.mjs";
 import { chromium } from "playwright-core";
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
@@ -37,6 +38,10 @@ try {
     p.evaluate(() =>
       JSON.parse(localStorage.getItem("nutriprep:studio:sample:v23")),
     );
+  const videos = [];
+  p.on("request", (req) => {
+    if (req.url().endsWith(".mp4")) videos.push(req.url());
+  });
   await p.goto(address);
   await text("1,240");
   await click("AI Scan");
@@ -98,15 +103,54 @@ try {
     "PASS diary add/edit/remove, persistence, favourites, copy and groceries",
   );
   await nav("Workout");
+  const beforeDemos = await record();
+  await click("Exercises");
+  assert.equal(await p.locator(".exercise-tile").count(), 45);
+  await p.getByRole("combobox", { name: "Equipment" }).selectOption("Bands");
+  await p.getByRole("combobox", { name: "Muscle group" }).selectOption("Back");
+  assert.equal(await p.locator(".exercise-tile").count(), 1);
+  assert.deepEqual(videos, []);
+  await p.getByText("Band row", { exact: true }).click();
+  const player = () => modal().locator("video");
+  const playing = () =>
+    p.waitForFunction(
+      () => document.querySelector("dialog video")?.currentTime > 0.1,
+    );
+  await playing();
+  assert.ok(
+    await player().evaluate(
+      (v) => v.playsInline && v.loop && v.muted && v.controls,
+    ),
+  );
+  assert.equal(await modal().locator(".exercise-steps li").count(), 3);
+  await click("0.5×");
+  assert.equal(await player().evaluate((v) => v.playbackRate), 0.5);
+  await click("Loop");
+  assert.equal(await player().evaluate((v) => v.loop), false);
+  await click("Close");
+  await p.getByRole("combobox", { name: "Equipment" }).selectOption("All");
+  await field("Find an exercise").fill("seated row");
+  await p.getByText("Seated row", { exact: true }).click();
+  await click("My sets");
+  await text("25 kg × 10 reps · 25 kg × 10 reps");
+  await click("Close");
+  await click("My Plan");
   await p.getByText("Bench press", { exact: true }).click();
+  await playing();
+  await click("Photos");
   await modal()
     .locator(".sequence img")
     .last()
     .evaluate((img) => img.decode());
   await click("Close");
+  assert.deepEqual(await record(), beforeDemos);
   await click("Start Workout");
   await click("Begin session");
   await field("Weight (kg)").fill("37.5");
+  await click("Watch demo");
+  await playing();
+  await click("Close");
+  assert.equal(await field("Weight (kg)").inputValue(), "37.5");
   await click("Log set");
   await click("Skip rest");
   await click("Next");
@@ -133,6 +177,10 @@ try {
   await click("Add");
   await click("Save exercises");
   await text("Test movement");
+  await p.getByText("Test movement", { exact: true }).click();
+  assert.equal(await player().count(), 0);
+  assert.equal(await modal().locator("a").count(), 0);
+  await click("Close");
   console.log(
     "PASS training, set timer, resume, swap, history and custom exercises",
   );
@@ -202,6 +250,29 @@ try {
   await p.reload();
   await p.locator(".welcome").waitFor();
   console.log("PASS offline shell and sample data");
+  await nav("Workout");
+  await click("Exercises");
+  await p.getByText("Push-up", { exact: true }).click();
+  await modal()
+    .getByText(/Video unavailable/)
+    .waitFor();
+  assert.equal(await modal().locator(".exercise-steps li").count(), 3);
+  await p.context().setOffline(false);
+  await click("Retry");
+  await playing();
+  await click("Close");
+  await p.goto(address + "?view=exercises");
+  await text("Exercise library");
+  await p.emulateMedia({ reducedMotion: "reduce" });
+  await p.getByText("Push-up", { exact: true }).click();
+  assert.ok(await player().evaluate((v) => !v.autoplay && v.paused));
+  await player().evaluate((v) => v.play());
+  await playing();
+  await click("Close");
+  console.log(
+    "PASS exercise filters, in-session demo, offline guidance, retry and reduced motion",
+  );
+  await verifyPlayback(p, address);
   await p.context().close();
   p = await browser.newPage({ serviceWorkers: "block" });
   init();

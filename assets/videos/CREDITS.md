@@ -1,0 +1,33 @@
+# Exercise videos
+
+The gym videos listed below are by Goulart via [wger](https://wger.de/). Each `wger-*.mp4` clip and its matching poster are adaptations licensed under [Creative Commons Attribution-ShareAlike 4.0](https://creativecommons.org/licenses/by-sa/4.0/). NutriPrep trimmed, muted, cropped, resized and re-encoded the videos and extracted still frames for the posters. The links lead to the original recordings.
+
+| Clip and poster | Original recording |
+| --- | --- |
+| wger-83 | [Bench Press](https://wger.de/media/exercise-video/73/636fc5a2-b156-4de7-9c1a-6f9ff8a74ccb.MP4) |
+| wger-84 | [Benchpress Dumbbells](https://wger.de/media/exercise-video/75/80b9ff28-2c65-4c3d-8dfd-ed573ed60d2c.MP4) |
+| wger-87 | [Flat Machine Press](https://wger.de/media/exercise-video/1694/f6e35627-9e39-4feb-92be-21e7837afe0c.MP4) |
+| wger-96 | [Bent Over Dumbbell Rows (Single Arm)](https://wger.de/media/exercise-video/81/e77555c7-8165-44c9-904d-2007471d8232.mp4) |
+| wger-104 | [Lat Pull Down (Straight Back)](https://wger.de/media/exercise-video/355/f4e760e3-bc34-4aa1-a1b4-650a07338377.mp4) |
+| wger-105 | [Seated Cable Row](https://wger.de/media/exercise-video/1117/164a6d0d-dacf-44f3-81f1-8e74a35b0300.mp4) |
+| wger-111 | [Shoulder Press, Dumbbells](https://wger.de/media/exercise-video/567/ba7c85db-40f6-4dde-87f2-c44bc4ff2616.mp4) |
+| wger-123 | [Machine Side Lateral Raises](https://wger.de/media/exercise-video/1744/252137db-e041-426c-8445-dc1278283e1d.mp4) |
+| wger-129 | [Shrugs, Dumbbells](https://wger.de/media/exercise-video/572/06aa0297-4619-45d5-bc25-90cce4979d1a.mp4) |
+| wger-136 | [Tricep Rope Pushdowns](https://wger.de/media/exercise-video/1900/f7a3e1ae-0cc7-4988-a82e-58e7a5a8e215.MP4) |
+| wger-145 | [Squats](https://wger.de/media/exercise-video/615/341081aa-218d-4011-8e71-fe3ffde3a20e.mp4) |
+| wger-158 | [Machine Hip Abduction](https://wger.de/media/exercise-video/1748/a98aa4e6-59be-44f0-83a6-f389e7395d8a.mp4) |
+| wger-178 | [Bent-over Lateral Raises](https://wger.de/media/exercise-video/82/47041d26-85e6-427c-93c0-2c8991aa32c1.mp4) |
+| wger-181 | [Romanian Deadlift](https://wger.de/media/exercise-video/507/7dbdf3ed-cd14-4a1a-8906-3f8bde7b87f1.mp4) |
+| wger-184 | [Lateral Raises](https://wger.de/media/exercise-video/348/db747ec0-6f38-4735-a0e4-5e5048a7536c.mp4) |
+| wger-190 | [Sitting Calf Raises](https://wger.de/media/exercise-video/590/aced4d22-1d08-49a0-90e8-09b2c07b7f00.mp4) |
+| wger-200 | [Incline Bench Press - Dumbbell](https://wger.de/media/exercise-video/537/e8987644-a057-43e4-a404-b9794dfe23ad.mp4) |
+| wger-213 | [Leg Curls (sitting)](https://wger.de/media/exercise-video/366/b230ec0b-1c08-4578-9d27-7e7fd5ff6392.mp4) |
+| wger-220 | [Leg Press](https://wger.de/media/exercise-video/371/bbc36231-27d3-4038-97eb-29c8c28b4c42.mp4) |
+| wger-224 | [Biceps Curls With Dumbbell](https://wger.de/media/exercise-video/92/4b2bd6aa-6104-48c1-a7db-4a333dc2aff0.mp4) |
+| wger-226 | [Biceps Curl With Cable](https://wger.de/media/exercise-video/95/0cee0adc-4317-4e86-8c98-260bdcac4a79.mp4) |
+| wger-227 | [Hammer Curls](https://wger.de/media/exercise-video/272/90caa959-13da-4620-94cb-d99212158bb8.mp4) |
+| wger-233 | [Dumbbell Triceps Extension](https://wger.de/media/exercise-video/211/51160514-031e-45ef-a526-385b7d76dfbd.mp4) |
+| wger-244 | [Pull-ups](https://wger.de/media/exercise-video/475/11ab2a25-ca6b-481f-9161-1043c17e2534.mp4) |
+| wger-245 | [Hip Thrust](https://wger.de/media/exercise-video/294/77b99a16-da82-4236-8f1c-54d51e8b9d57.mp4) |
+
+The other MP4 files and their matching posters are original 3D demonstrations created for NutriPrep.

@@ -11,6 +11,7 @@ const types = {
   ".css": "text/css",
   ".png": "image/png",
   ".jpg": "image/jpeg",
+  ".mp4": "video/mp4",
   ".svg": "image/svg+xml",
   ".woff2": "font/woff2",
   ".webmanifest": "application/manifest+json",
@@ -61,7 +62,7 @@ createServer(async (req, res) => {
     }
   }
   if (
-    !/^(?:(?:assets(?:\/exercises)?|dist)\/[\w.-]+|src\/style.css|(?:studio23|index)\.html|manifest.webmanifest|icon-ocean-(?:192|512)\.png|(?:cloud-config|notifications|sw)\.js)$/.test(
+    !/^(?:(?:assets(?:\/(?:exercises|videos))?|dist)\/[\w.-]+|src\/style.css|(?:studio23|index)\.html|manifest.webmanifest|icon-ocean-(?:192|512)\.png|(?:cloud-config|notifications|sw)\.js)$/.test(
       path,
     ) ||
     !types[extname(path)]
@@ -69,6 +70,31 @@ createServer(async (req, res) => {
     return send(404, "{}");
   try {
     let file = await readFile(path);
+    if (path.endsWith(".mp4")) {
+      // Browsers probe video headers and seek with single byte ranges.
+      const size = file.length;
+      res.setHeader("Accept-Ranges", "bytes");
+      res.setHeader("Cache-Control", "private, max-age=86400");
+      const range = req.headers.range;
+      if (range) {
+        const match = /^bytes=(\d*)-(\d*)$/.exec(range);
+        const start = match?.[1]
+          ? Number(match[1])
+          : Math.max(0, size - Number(match?.[2]));
+        const end =
+          match?.[1] && match[2]
+            ? Math.min(size - 1, Number(match[2]))
+            : size - 1;
+        if (!match || start > end) {
+          res.setHeader("Content-Range", "bytes */" + size);
+          return send(416, "");
+        }
+        res.setHeader("Content-Range", `bytes ${start}-${end}/${size}`);
+        file = file.subarray(start, end + 1);
+      }
+      res.setHeader("Content-Length", file.length);
+      return send(range ? 206 : 200, file, types[".mp4"]);
+    }
     if (path.endsWith(".html"))
       file = file
         .toString()

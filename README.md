@@ -16,6 +16,14 @@ Open `http://localhost:3000/`. The preview server opens a sample profile by defa
 
 Run `npm run build` after changing source files. It refreshes the browser bundles, the alternate `studio23.html` entry and the service worker’s public file list. The worker caches the app shell and static assets. Cloud records and AI responses stay out of that cache.
 
+## Exercise videos
+
+Open **Workout → Exercises** or visit [the local library](http://localhost:3000/?view=exercises). Search by name or filter by muscle and equipment. Select an exercise in your plan or **Watch demo** in a session to review technique without losing your place. The guide offers speed and loop controls, form cues, previous sets and photos where available.
+
+Each built-in movement maps to a local clip in `src/exerciseDemos.js`. Custom exercises without a match retain their instructions and history. Posters and written instructions are available after the app shell caches successfully. Videos load on demand and may require a connection. The player respects reduced-motion preferences. Static hosts should serve MP4 as `video/mp4` and support byte ranges.
+
+[Exercise video credits and licenses](assets/videos/CREDITS.md) include the original recordings and the terms for their adapted clips and posters.
+
 ## Verification
 
 ```sh
@@ -24,7 +32,7 @@ npm run test:e2e
 npm audit --omit=dev
 ```
 
-The browser suite starts a temporary server on port 4315. It uses Chromium at `/usr/bin/chromium` or `CHROMIUM_PATH`. It exercises the sample profile, offline reloads, phone and desktop layouts, and simulated account, reminder, barcode and Gemini endpoints. The coach tests run the function handler with synthetic requests. Tests do not require production credentials.
+The browser suite starts a temporary server on port 4315. It uses Chromium with H.264 playback at `/usr/bin/chromium` or `CHROMIUM_PATH`. It verifies video decoding and seeking, the sample profile, offline reloads, phone and desktop layouts, and simulated account, reminder, barcode and Gemini endpoints. The coach tests run the function handler with synthetic requests. Tests do not require production credentials.
 
 ## Accounts and storage
 
