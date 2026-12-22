@@ -21,6 +21,7 @@ export async function startStrava(user, invoke, signal) {
     { action: "configure" },
     signal,
   );
+  signal?.throwIfAborted();
   if (!clientId || !/^\d+$/.test(clientId))
     throw Error(
       "Strava setup is incomplete. The app owner needs to configure the client ID and secret.",
@@ -42,12 +43,20 @@ export async function startStrava(user, invoke, signal) {
   location.assign(url.href);
 }
 export async function readStrava(user, callback, invoke, signal) {
-  const pending = JSON.parse(sessionStorage.getItem(pendingKey) || "null");
+  let pending;
+  try {
+    pending = JSON.parse(sessionStorage.getItem(pendingKey) || "null");
+  } catch {
+    pending = null;
+  }
   sessionStorage.removeItem(pendingKey);
   if (
     !user ||
-    pending?.user !== user.id ||
+    !pending ||
+    pending.user !== user.id ||
     pending.state !== callback.state ||
+    !Number.isFinite(pending.started) ||
+    pending.started > Date.now() ||
     Date.now() - pending.started > 900000
   )
     throw Error("Strava connection expired. Connect again from this account.");

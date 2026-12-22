@@ -1,10 +1,13 @@
-import { createServer } from "node:http";
+import * as http from "node:http";
 import { readFile } from "node:fs/promises";
 import { extname } from "node:path";
 import { runInNewContext } from "node:vm";
 const config = {};
 runInNewContext(await readFile("cloud-config.js", "utf8"), { window: config });
 const { url, key } = config.NP_CONFIG;
+// Hosted previews can require HTTPS_PROXY for outbound requests to Supabase.
+// Keep Node's certificate checks and NO_PROXY exclusions intact.
+http.setGlobalProxyFromEnv?.();
 const types = {
   ".html": "text/html",
   ".js": "text/javascript",
@@ -17,6 +20,7 @@ const types = {
   ".webmanifest": "application/manifest+json",
 };
 const port = Number(process.env.PORT || 3000);
+const { createServer } = http;
 createServer(async (req, res) => {
   res.setHeader("X-Content-Type-Options", "nosniff");
   res.setHeader("Cache-Control", "no-store");

@@ -11,6 +11,18 @@ const reply = (body: object, status = 200) =>
     },
   });
 const buckets = new Map<string, { count: number; until: number }>();
+function config() {
+  const clientId = Deno.env.get("STRAVA_CLIENT_ID")?.trim();
+  const secret = Deno.env.get("STRAVA_CLIENT_SECRET")?.trim();
+  const idReady = !!clientId && /^\d+$/.test(clientId);
+  return { clientId, secret, idReady };
+}
+// One diagnostic per worker. Never log credentials, account IDs or codes.
+function logReadiness() {
+  const { idReady, secret } = config();
+  console.info(`strava_config id_ready=${idReady} secret_present=${!!secret}`);
+}
+logReadiness();
 const limited = () =>
   reply({ error: "Strava request limit reached. Try again later." }, 429);
 type Activity = {
@@ -88,11 +100,11 @@ Deno.serve(async (req: Request) => {
     } catch {
       return reply({ error: "Expected JSON." }, 400);
     }
-    const clientId = Deno.env.get("STRAVA_CLIENT_ID")?.trim();
-    const secret = Deno.env.get("STRAVA_CLIENT_SECRET")?.trim();
-    if (!clientId || !/^\d+$/.test(clientId) || !secret)
+    const { clientId, secret, idReady } = config();
+    if (!idReady || !clientId || !secret)
       return reply(
         {
+          code: "STRAVA_SETUP_REQUIRED",
           error:
             "Strava is awaiting setup. The app owner needs to add the Strava credentials in Supabase.",
         },

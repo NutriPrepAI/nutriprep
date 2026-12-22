@@ -36,9 +36,15 @@ export async function invoke(endpoint, body, signal) {
     body: JSON.stringify(body),
     signal,
   });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok)
-    throw Error(data.error || "Service unavailable. Please try again.");
+  const data = await res.json().catch(() => null);
+  if (!res.ok || !data)
+    throw Object.assign(
+      Error(data?.error || "Service unavailable. Please try again."),
+      {
+        code: data?.code,
+        status: res.status,
+      },
+    );
   return data;
 }
 export async function loadCloud(user, status) {

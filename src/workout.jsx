@@ -264,25 +264,82 @@ const setLabel = (set) =>
   " " +
   (set.unit || "reps");
 function HistoryList() {
-  const { s } = useApp();
-  const records = allWorkouts(s).sort((a, b) =>
-    (b.date || "").localeCompare(a.date || ""),
-  );
+  const { s, open } = useApp();
+  const [source, setSource] = useState("All");
+  const [shown, setShown] = useState(40);
+  const imported = s.importedWorkouts || [];
+  const sources = [...new Set(imported.map((w) => w.source))].sort();
+  const records = (
+    source === "All"
+      ? allWorkouts(s)
+      : imported.filter((w) => w.source === source)
+  ).sort((a, b) => (b.date || "").localeCompare(a.date || ""));
+  const minutes =
+    source === "All" ? 0 : records.reduce((sum, w) => sum + w.minutes, 0);
+  const distance =
+    source === "All"
+      ? 0
+      : records.reduce(
+          (sum, w) => sum + (Number.isFinite(w.distanceKm) ? w.distanceKm : 0),
+          0,
+        );
   return (
-    <section className="card medium">
-      <SectionTitle icon={History}>Training History</SectionTitle>
-      {records.map((w, i) => {
+    <section className="card medium training-history">
+      <SectionTitle
+        icon={History}
+        action="Import"
+        onClick={() => open({ id: "connections" })}
+      >
+        Training History
+      </SectionTitle>
+      {!!sources.length && (
+        <div className="history-filter">
+          <Tabs
+            items={["All", ...sources]}
+            value={source}
+            onChange={(value) => {
+              setSource(value);
+              setShown(40);
+            }}
+          />
+          {source !== "All" && (
+            <div className="history-stats">
+              <div>
+                <b>{records.length.toLocaleString()}</b>
+                <small>Workouts</small>
+              </div>
+              <div>
+                <b>{minutes.toLocaleString()}</b>
+                <small>Minutes</small>
+              </div>
+              {distance > 0 && (
+                <div>
+                  <b>
+                    {distance.toLocaleString(undefined, {
+                      maximumFractionDigits: 2,
+                    })}
+                  </b>
+                  <small>km logged</small>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+      {records.slice(0, shown).map((w, i) => {
         if (w.source && w.minutes && !w.items && !w.entries)
           return (
-            <details key={i}>
-              <summary>
+            <div className="imported-session" key={i}>
+              <b>
                 {w.day} · {sessionDay(w)} · {w.minutes} min
-              </summary>
-              <p>
-                {w.source}
-                {w.distanceKm ? " · " + w.distanceKm + " km" : ""}
-              </p>
-            </details>
+              </b>
+              <small>
+                <span className={w.source === "Strava" ? "strava-source" : ""}>
+                  {w.source}
+                </span>
+                {w.distanceKm > 0 && <> · {w.distanceKm} km</>}
+              </small>
+            </div>
           );
         const sets = w.entries || setsOf(w);
         return (
@@ -299,6 +356,11 @@ function HistoryList() {
           </details>
         );
       })}
+      {records.length > shown && (
+        <Button onClick={() => setShown((n) => n + 40)}>
+          Show more workouts
+        </Button>
+      )}
       {!records.length && <p>Completed sessions will appear here.</p>}
     </section>
   );

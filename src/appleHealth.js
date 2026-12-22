@@ -1,4 +1,4 @@
-import { Unzip, UnzipInflate } from "fflate";
+import { readExport } from "./exportFile.js";
 import { SaxesParser } from "saxes";
 
 const badFile = "Select Apple Health’s export.zip or export.xml file.";
@@ -52,15 +52,10 @@ function workout(attrs) {
 
 // Runs in a worker. Do not read medical records, route files, or archive metadata into the profile.
 export async function readAppleHealth(file, progress = () => {}) {
-  const zipped = /\.zip$/i.test(file.name);
-  if (!zipped && !/\.xml$/i.test(file.name)) throw Error(badFile);
-  if (file.size > maxXml) throw Error(tooLarge);
+  if (!/\.(xml|zip)$/i.test(file.name)) throw Error(badFile);
   const steps = new Map(),
     workouts = [];
-  let depth = 0,
-    total = 0,
-    found = false,
-    complete = false;
+  let depth = 0;
   const xml = new SaxesParser();
   xml.on("opentag", ({ name, attributes: a }) => {
     depth++;
@@ -106,50 +101,17 @@ export async function readAppleHealth(file, progress = () => {}) {
     if (steps.size > 100 || dates.size > 30000) throw Error(tooLarge);
   });
   xml.on("closetag", () => depth--);
-  const decoder = new TextDecoder("utf-8", { fatal: true });
-  function consume(bytes, final) {
-    total += bytes.byteLength;
-    if (total > maxXml) throw Error(tooLarge);
-    xml.write(decoder.decode(bytes, { stream: !final }));
-    if (final) {
-      xml.close();
-      complete = true;
-    }
-  }
-  const zip = zipped
-    ? new Unzip((entry) => {
-        if (!/(^|\/)export\.xml$/i.test(entry.name) || found) return;
-        if (entry.originalSize > maxXml) throw Error(tooLarge);
-        found = true;
-        entry.ondata = (error, chunk, final) => {
-          if (error) throw error;
-          consume(chunk, final);
-        };
-        entry.start();
-      })
-    : null;
-  zip?.register(UnzipInflate);
-  let last = -1;
-  try {
-    // Keep compressed input chunks small even for very large iPhone exports.
-    const block = zipped ? 65536 : 524288;
-    for (let pos = 0; pos < file.size; pos += block) {
-      const bytes = new Uint8Array(
-        await file.slice(pos, pos + block).arrayBuffer(),
-      );
-      const final = pos + block >= file.size;
-      if (zip) zip.push(bytes, final);
-      else consume(bytes, final);
-      const percent = Math.floor((100 * (pos + bytes.length)) / file.size);
-      if (percent !== last) {
-        last = percent;
-        progress(percent);
-      }
-    }
-  } catch (e) {
-    throw Error(e.message === tooLarge ? tooLarge : badFile);
-  }
-  if (!complete) throw Error(badFile);
+  await readExport(file, {
+    entryName: /(^|\/)export\.xml$/i,
+    maxExpanded: maxXml,
+    badFile,
+    tooLarge,
+    progress,
+    onText(text, final) {
+      xml.write(text);
+      if (final) xml.close();
+    },
+  });
   const devices = [...steps]
     .map(([name, days]) => ({
       name,

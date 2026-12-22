@@ -2405,6 +2405,7 @@ dialog:has(.exercise-guide) {
   color: #c1d0e2;
 }
 .connections .adapt-summary {
+  grid-template-columns: minmax(0, 1fr);
   gap: 14px;
 }
 .connections label.file {
@@ -2421,10 +2422,6 @@ dialog:has(.exercise-guide) {
 .strava-panel h3 {
   color: #fff;
 }
-.strava-connect {
-  background: #fc4c02;
-  color: white;
-}
 .import-list {
   max-height: 210px;
   overflow-y: auto;
@@ -2436,4 +2433,129 @@ dialog:has(.exercise-guide) {
 .import-list .spread b {
   white-space: nowrap;
   flex: none;
+}
+.connections .strava-connect {
+  color: #fff;
+  background: #ca4006;
+  border-color: #ff7132;
+}
+.file-alternative {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  font-size: 12px;
+  color: #acbfd5;
+}
+.file-alternative::before,
+.file-alternative::after {
+  content: "";
+  height: 1px;
+  flex: 1;
+  background: #385067;
+}
+.strava-setup {
+  background: #0d1929;
+  border-radius: 12px;
+  padding: 12px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.strava-setup p {
+  margin: 5px 0;
+}
+.strava-setup details {
+  padding: 4px 0 0;
+}
+.strava-setup summary {
+  color: var(--accent);
+}
+.strava-setup ol {
+  margin: 8px 0 0;
+  padding-left: 18px;
+}
+.strava-setup code {
+  display: block;
+  margin: 6px 0;
+  overflow-wrap: anywhere;
+  color: #ffc198;
+  user-select: all;
+}
+.import-activity {
+  cursor: pointer;
+  gap: 12px;
+}
+.import-activity span:last-child {
+  text-align: right;
+  flex: none;
+}
+.import-activity .grow {
+  min-width: 0;
+}
+.import-activity .grow b {
+  color: #f4f9ff;
+  font-size: 14px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.import-activity small {
+  display: block;
+  padding-top: 3px;
+}
+.export-help {
+  padding: 0;
+  font-size: 13px;
+  color: var(--accent);
+}
+.training-history .tabs {
+  margin-bottom: 12px;
+}
+.history-stats {
+  display: flex;
+  align-items: center;
+  background: linear-gradient(115deg, #103450, #0c243d);
+  border: 1px solid #204967;
+  border-radius: 14px;
+  margin-bottom: 16px;
+  padding: 16px 0;
+}
+.history-stats div {
+  flex: 1;
+  text-align: center;
+  padding: 0 6px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.history-stats div + div {
+  border-left: 1px solid #2c4e68;
+}
+.history-stats b {
+  font-size: clamp(17px, 4vw, 22px);
+  font-variant-numeric: tabular-nums;
+}
+.history-stats small,
+.imported-session small {
+  display: block;
+  margin-top: 5px;
+}
+.imported-session {
+  padding: 15px 0;
+  border-top: 1px solid var(--line);
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+.imported-session small span {
+  color: #73e1d9;
+  font-weight: 600;
+}
+.imported-session small .strava-source {
+  color: #ff945e;
+}
+@media (max-width: 380px) {
+  .connections .pair {
+    grid-template-columns: 1fr;
+  }
+  .training-history .tabs button {
+    font-size: 12px;
+    padding-inline: 4px;
+  }
 }

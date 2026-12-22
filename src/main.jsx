@@ -66,7 +66,7 @@ const nav = {
   Profile: UserRound,
 };
 const recoveryLink = location.hash.includes("type=recovery");
-function Auth({ onSample, onLogin, initial, error }) {
+function Auth({ onSample, onLogin, initial, error, connectStrava }) {
   const [mode, setMode] = useState(initial || "Sign in"),
     [busy, setBusy] = useState(false),
     [msg, setMsg] = useState(error || "");
@@ -87,16 +87,17 @@ function Auth({ onSample, onLogin, initial, error }) {
     setMsg("");
     const { password, token } = Object.fromEntries(new FormData(e.target));
     const creds = { email: email.trim(), password };
+    const emailRedirectTo = redirect + (connectStrava ? "?view=strava" : "");
     try {
       const { data, error } = await (signup
         ? client.auth.signUp({
             ...creds,
-            options: { emailRedirectTo: redirect },
+            options: { emailRedirectTo },
           })
         : link
           ? client.auth.signInWithOtp({
               email,
-              options: { emailRedirectTo: redirect },
+              options: { emailRedirectTo },
             })
           : reset
             ? client.auth.resetPasswordForEmail(email, { redirectTo: redirect })
@@ -124,6 +125,9 @@ function Auth({ onSample, onLogin, initial, error }) {
       <section className="card">
         <Brand />
         <h1>{mode}</h1>
+        {connectStrava && mode === "Sign in" && (
+          <p>Sign in to NutriPrep to continue to Strava.</p>
+        )}
         <form onSubmit={submit}>
           {!update && (
             <Field
@@ -200,10 +204,10 @@ function App() {
     [status, setStatus] = useState("saved"),
     [gate, setGate] = useState(null);
   const authUser = useRef(null);
-  async function enter(user) {
+  async function enter(user, connectStrava = false) {
     const a = await loadCloud(user, setStatus);
     authUser.current = user.id;
-    setAccount(a);
+    setAccount({ ...a, connectStrava });
     setGate(null);
   }
   function sample() {
@@ -255,7 +259,7 @@ function App() {
           sessionStorage.removeItem("np:auth");
           sample();
         }}
-        onLogin={enter}
+        onLogin={(user) => enter(user, gate.connectStrava)}
       />
     );
   if (!account)
@@ -268,7 +272,7 @@ function App() {
     <Studio
       account={account}
       status={status}
-      exit={async () => {
+      exit={async (next) => {
         await account.queue.flush();
         if (account.queue.dirty()) return;
         if (account.user) {
@@ -280,10 +284,15 @@ function App() {
         }
         authUser.current = null;
         setAccount(null);
-        setGate({});
+        const connectStrava = !account.user && next === "strava";
+        setGate({ connectStrava });
         setStatus("saved");
         sessionStorage.setItem("np:auth", "yes");
-        history.replaceState(null, "", location.pathname);
+        history.replaceState(
+          null,
+          "",
+          location.pathname + (connectStrava ? "?view=strava" : ""),
+        );
       }}
     />
   );
@@ -294,11 +303,13 @@ function Studio({ account, status, exit }) {
   const [s, set] = useState(account.data),
     state = useRef(s);
   const [callback] = useState(takeStravaCallback);
-  const view = callback
-    ? "connections"
-    : new URLSearchParams(location.search).get("view");
+  const view =
+    callback || account.connectStrava
+      ? "strava"
+      : new URLSearchParams(location.search).get("view");
+  const connections = view === "connections" || view === "strava";
   const [tab, setTab] = useState(
-      view === "connections"
+      connections
         ? "Progress"
         : view === "food-text"
           ? "Food"
@@ -308,8 +319,13 @@ function Studio({ account, status, exit }) {
     ),
     [date, setDate] = useState(localDay),
     [modal, open] = useState(
-      view === "connections"
-        ? { id: "connections", callback }
+      connections
+        ? {
+            id: "connections",
+            callback,
+            stravaFirst: view === "strava",
+            autoConnect: account.connectStrava,
+          }
         : user && !Object.keys(s.settings).length
           ? { id: "goals" }
           : view === "pairs"
@@ -326,7 +342,14 @@ function Studio({ account, status, exit }) {
   const cfg = { ...defaults, ...s.settings };
   // Hide the seeded name in sample profiles saved before the branding change.
   if (!user && !cfg.sampleNameEdited) cfg.name = "";
-  const dismiss = () => open(null);
+  const dismiss = () => {
+    if (modal?.id === "connections" && connections) {
+      const url = new URL(location.href);
+      url.searchParams.delete("view");
+      history.replaceState(null, "", url.pathname + url.search + url.hash);
+    }
+    open(null);
+  };
   function change(f, message) {
     const next = structuredClone(state.current);
     const result = f(next);

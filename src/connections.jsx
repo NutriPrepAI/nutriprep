@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Upload,
   HeartPulse,
@@ -13,10 +13,34 @@ import { startStrava, readStrava } from "./strava";
 
 function Review({ data, reset }) {
   const { s, change, dismiss, user } = useApp();
-  const dates = [
-    ...data.devices.flatMap((d) => d.days.map(([day]) => day)),
-    ...data.workouts.map((w) => w.localDate),
-  ].sort();
+  const dates = useMemo(
+    () =>
+      [
+        ...data.devices.flatMap((d) => d.days.map(([day]) => day)),
+        ...data.workouts.map((w) => w.localDate),
+      ].sort(),
+    [data],
+  );
+  const strava = data.provider === "Strava";
+  const [selection, setSelection] = useState(
+    () =>
+      new Set(
+        strava && !data.stravaFile
+          ? data.workouts.map((w) => w.externalId)
+          : [],
+      ),
+  );
+  const selected = (w) => !strava || selection.has(w.externalId);
+  function select(items, checked) {
+    setSelection((prev) => {
+      const next = new Set(prev);
+      for (const { externalId } of items) {
+        if (checked) next.add(externalId);
+        else next.delete(externalId);
+      }
+      return next;
+    });
+  }
   const [device, setDevice] = useState(
     data.devices.length === 1 ? data.devices[0].name : "",
   );
@@ -29,14 +53,21 @@ function Review({ data, reset }) {
   const [shown, setShown] = useState(50);
   const valid =
     from && to && from <= to && from >= dates[0] && to <= dates.at(-1);
-  const options = { from, to, device, replace, includeWorkouts };
-  const proposed = reviewActivities(s, data, options);
-  const { steps, workouts, duplicates, skippedSteps } = proposed;
+  const options = useMemo(
+    () => ({ from, to, device, replace, includeWorkouts }),
+    [from, to, device, replace, includeWorkouts],
+  );
+  const { steps, workouts, duplicates, skippedSteps } = useMemo(
+    () => reviewActivities(s, data, options),
+    [s, data, options],
+  );
+  const count = workouts.filter(selected).length;
   function save() {
-    change(
-      (d) => saveActivities(d, reviewActivities(d, data, options)),
-      "Activities imported",
-    );
+    change((d) => {
+      const confirmed = reviewActivities(d, data, options);
+      confirmed.workouts = confirmed.workouts.filter(selected);
+      saveActivities(d, confirmed);
+    }, "Activities imported");
     dismiss();
   }
   return (
@@ -47,6 +78,18 @@ function Review({ data, reset }) {
           ? "Only the summaries you confirm will be saved to your NutriPrep account."
           : "These summaries will stay in the sample profile on this browser."}
       </p>
+      {data.stravaFile && (
+        <small>
+          Exports can include private activities. Choose the workouts you want
+          to keep. Dates use this device’s time zone.
+        </small>
+      )}
+      {!!data.skippedRows && (
+        <small>
+          {data.skippedRows} invalid {data.skippedRows === 1 ? "row" : "rows"}{" "}
+          skipped.
+        </small>
+      )}
       <div className="pair">
         <Field
           label="From"
@@ -101,7 +144,7 @@ function Review({ data, reset }) {
           )}
         </>
       )}
-      {!!data.workouts.length && (
+      {!strava && !!data.workouts.length && (
         <label className="check">
           <input
             type="checkbox"
@@ -113,9 +156,26 @@ function Review({ data, reset }) {
       )}
       <div className="adapt-summary">
         <b>
-          {steps.length} {steps.length === 1 ? "day" : "days"} of steps ·{" "}
+          {!!data.devices.length && (
+            <>
+              {steps.length} {steps.length === 1 ? "day" : "days"} of steps
+              ·{" "}
+            </>
+          )}
+          {strava ? count + " of " : ""}
           {workouts.length} {workouts.length === 1 ? "workout" : "workouts"}
+          {strava ? " selected" : ""}
         </b>
+        {strava && !!workouts.length && (
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={count === workouts.length}
+              onChange={(e) => select(workouts, e.target.checked)}
+            />
+            Select all in date range
+          </label>
+        )}
         {!!skippedSteps && (
           <small>
             {skippedSteps} existing step{" "}
@@ -141,20 +201,41 @@ function Review({ data, reset }) {
                 <b>{v.steps.toLocaleString()} steps</b>
               </div>
             ))}
-          {workouts.slice(0, shown).map((w, i) => (
-            <div className="spread" key={i}>
-              <span>
-                {w.localDate} · {w.day}
-              </span>
-              <b>{w.minutes} min</b>
-            </div>
-          ))}
+          {workouts.slice(0, shown).map((w, i) =>
+            strava ? (
+              <label className="spread import-activity" key={w.externalId}>
+                <input
+                  type="checkbox"
+                  aria-label={
+                    w.day + " " + w.localDate + " " + w.minutes + " min"
+                  }
+                  checked={selected(w)}
+                  onChange={(e) => select([w], e.target.checked)}
+                />
+                <span className="grow">
+                  <b>{w.day}</b>
+                  <small>{w.localDate}</small>
+                </span>
+                <span>
+                  <b>{w.minutes} min</b>
+                  {w.distanceKm > 0 && <small>{w.distanceKm} km</small>}
+                </span>
+              </label>
+            ) : (
+              <div className="spread" key={i}>
+                <span>
+                  {w.localDate} · {w.day}
+                </span>
+                <b>{w.minutes} min</b>
+              </div>
+            ),
+          )}
         </div>
         {(workouts.length > shown || steps.length > shown) && (
           <>
             <small>
-              The full selected range will be imported. The list shows up to{" "}
-              {shown} entries per category.
+              Showing up to {shown} entries per category. Selections include
+              entries beyond this list.
             </small>
             <button className="link" onClick={() => setShown((v) => v + 100)}>
               Show more
@@ -165,7 +246,7 @@ function Review({ data, reset }) {
       <Button
         icon={Check}
         className="primary"
-        disabled={!valid || (!steps.length && !workouts.length)}
+        disabled={!valid || (!steps.length && !count)}
         onClick={save}
       >
         Import selected
@@ -175,25 +256,69 @@ function Review({ data, reset }) {
   );
 }
 
+function StravaSetup() {
+  const project = new URL(window.NP_CONFIG.url).hostname.split(".")[0];
+  return (
+    <div role="status" className="strava-setup">
+      <b>Strava setup required</b>
+      <p>
+        The app owner needs to finish connecting NutriPrep to Strava. You can
+        still import a ZIP or CSV below.
+      </p>
+      <details>
+        <summary>App owner setup</summary>
+        <ol>
+          <li>
+            Register NutriPrep in{" "}
+            <a
+              href="https://www.strava.com/settings/api"
+              target="_blank"
+              rel="noreferrer"
+            >
+              Strava API settings
+            </a>
+            . Use this authorization callback domain
+            <code>{location.hostname}</code>
+          </li>
+          <li>
+            In{" "}
+            <a
+              href={
+                "https://supabase.com/dashboard/project/" +
+                project +
+                "/functions/secrets"
+              }
+              target="_blank"
+              rel="noreferrer"
+            >
+              Supabase Edge Function Secrets
+            </a>
+            , save the Client ID and Client Secret under these names
+            <code>STRAVA_CLIENT_ID</code>
+            <code>STRAVA_CLIENT_SECRET</code>
+          </li>
+          <li>Return here and select Connect with Strava.</li>
+        </ol>
+      </details>
+    </div>
+  );
+}
+
 export function Connections() {
   const { user, exit, modal, status } = useApp();
   const [data, setData] = useState(null),
     [busy, setBusy] = useState(""),
-    [error, setError] = useState("");
+    [error, setError] = useState(null);
   const worker = useRef(null);
   const controller = useRef();
   useEffect(() => {
-    if (modal.callback) {
-      controller.current = new AbortController();
-      setBusy("Reading Strava activities…");
-      readStrava(user, modal.callback, invoke, controller.current.signal)
-        .then((items) =>
-          setData({ devices: [], workouts: items, provider: "Strava" }),
-        )
-        .catch((e) => setError(e.message))
-        .finally(() => setBusy(""));
-    }
+    if (modal.callback || (modal.autoConnect && user)) connect(modal.callback);
+    const onReturn = (event) => {
+      if (event.persisted && controller.current) stop();
+    };
+    window.addEventListener("pageshow", onReturn);
     return () => {
+      window.removeEventListener("pageshow", onReturn);
       worker.current?.terminate();
       controller.current?.abort();
     };
@@ -203,43 +328,65 @@ export function Connections() {
     controller.current?.abort();
     setBusy("");
   }
-  function apple(e) {
+  function upload(e, provider) {
     const file = e.target.files?.[0];
     if (!file) return;
     e.target.value = "";
-    setError("");
-    setBusy("Reading Apple Health…");
+    setError(null);
+    setBusy("Reading " + provider + "…");
     try {
-      const task = (worker.current = new Worker("./dist/appleWorker.js", {
+      const task = (worker.current = new Worker("./dist/importWorker.js", {
         type: "module",
       }));
       task.onmessage = ({ data }) => {
         if (data.progress != null)
-          return setBusy("Reading Apple Health · " + data.progress + "%");
+          return setBusy("Reading " + provider + " · " + data.progress + "%");
         stop();
-        if (data.error) return setError(data.error);
-        setData({ ...data.result, provider: "Apple Health" });
+        if (data.error) return setError({ provider, message: data.error });
+        setData({
+          ...data.result,
+          provider,
+          stravaFile: provider === "Strava",
+        });
       };
       task.onerror = () => {
         stop();
-        setError(
-          "Couldn’t read the export. Try export.xml in a current browser.",
-        );
+        setError({
+          provider,
+          message:
+            "Couldn’t read the export. Check your connection and try again.",
+        });
       };
-      task.postMessage(file);
+      task.postMessage({ file, provider });
     } catch {
       stop();
-      setError("File import is unavailable in this browser.");
+      setError({
+        provider,
+        message: "File import is unavailable in this browser.",
+      });
     }
   }
-  async function connect() {
-    setError("");
-    setBusy("Connecting to Strava…");
-    controller.current = new AbortController();
+  async function connect(callback) {
+    setError(null);
+    setBusy(callback ? "Reading Strava activities…" : "Connecting to Strava…");
+    const { signal } = (controller.current = new AbortController());
     try {
-      await startStrava(user, invoke, controller.current.signal);
+      if (!callback) return await startStrava(user, invoke, signal);
+      const workouts = await readStrava(user, callback, invoke, signal);
+      if (!signal.aborted) {
+        setData({ devices: [], workouts, provider: "Strava" });
+        setBusy("");
+      }
     } catch (e) {
-      setError(e.message);
+      if (signal.aborted) return;
+      setError({
+        provider: "Strava",
+        code: e.code,
+        message:
+          e instanceof TypeError
+            ? "Couldn’t reach the Strava connection service. Check your internet connection and try again."
+            : e.message,
+      });
       setBusy("");
     }
   }
@@ -255,65 +402,98 @@ export function Connections() {
       <Review
         data={data}
         reset={() => {
-          setError("");
+          setError(null);
           setData(null);
         }}
       />
     );
+  const apple = (
+    <div className="adapt-summary">
+      <h3>
+        <HeartPulse /> Apple Health
+      </h3>
+      <p>
+        Import steps and workouts. In Health on iPhone, tap your profile
+        picture, then Export All Health Data. Save the ZIP to Files.
+      </p>
+      <label className="file btn primary">
+        <Upload />
+        Choose Apple Health export
+        <input
+          aria-label="Apple Health export"
+          type="file"
+          accept=".zip,.xml"
+          onChange={(e) => upload(e, "Apple Health")}
+        />
+      </label>
+      {error?.provider === "Apple Health" && <Message>{error.message}</Message>}
+      <small>ZIP or XML · Your file stays on this device.</small>
+    </div>
+  );
+  const strava = (
+    <div className="adapt-summary strava-panel">
+      <h3>
+        <Activity /> Strava
+      </h3>
+      <p>
+        Read up to 200 activities from the last 90 days, excluding private
+        activities and routes.
+      </p>
+      <Button
+        className="strava-connect"
+        disabled={status !== "saved"}
+        onClick={() => (user ? connect() : exit("strava"))}
+      >
+        {user ? "Connect with Strava" : "Sign in to connect Strava"}{" "}
+        <ChevronRight />
+      </Button>
+      {status !== "saved" && (
+        <small>Save your latest changes before connecting.</small>
+      )}
+      {!user && (
+        <small>
+          Sign in to NutriPrep first, then approve access on Strava.
+        </small>
+      )}
+      {error?.provider === "Strava" &&
+        (error.code === "STRAVA_SETUP_REQUIRED" ? (
+          <StravaSetup />
+        ) : (
+          <Message>{error.message}</Message>
+        ))}
+      <div className="file-alternative">Or use a file</div>
+      <label className="file btn">
+        <Upload />
+        Import Strava export
+        <input
+          aria-label="Strava export"
+          type="file"
+          accept=".zip,.csv"
+          onChange={(e) => upload(e, "Strava")}
+        />
+      </label>
+      <small>ZIP or activities.csv · Your file stays on this device.</small>
+      <details className="export-help">
+        <summary>How do I get my Strava file?</summary>
+        <p>
+          In Strava on the web, open Settings → My Account. Under Download or
+          Delete Your Account, choose Get Started and request your archive. Use
+          the download link in Strava’s email. You can select the ZIP here.
+        </p>
+      </details>
+    </div>
+  );
+  const stravaFirst = error ? error.provider === "Strava" : modal.stravaFirst;
   return (
     <div className="stack connections">
-      <div className="adapt-summary">
-        <h3>
-          <HeartPulse />
-          Apple Health
-        </h3>
-        <p>
-          Import your steps and workouts. On iPhone, open Health, tap your
-          profile picture, then Export All Health Data. Save the ZIP to Files.
-        </p>
-        <label className="file btn primary">
-          <Upload />
-          Choose Apple Health export
-          <input
-            aria-label="Apple Health export"
-            type="file"
-            accept=".zip,.xml"
-            onChange={apple}
-          />
-        </label>
-        <small>
-          ZIP or XML · Read on this device. The original file stays private.
-          Repeat the import to update.
-        </small>
-      </div>
-      <div className="adapt-summary strava-panel">
-        <h3>
-          <Activity />
-          Strava
-        </h3>
-        <p>
-          Import up to 200 recent activities from the past 90 days. Approve read
-          access for each sync. Private activities and routes are excluded.
-        </p>
-        {user ? (
-          <Button
-            className="strava-connect"
-            disabled={status !== "saved"}
-            onClick={connect}
-          >
-            Connect with Strava <ChevronRight />
-          </Button>
-        ) : (
-          <Button onClick={exit}>Sign in to connect Strava</Button>
-        )}
-        {user && status !== "saved" && (
-          <small>Save your latest changes before connecting.</small>
-        )}
-      </div>
-      <Message>{error}</Message>
+      {stravaFirst ? strava : apple}
+      {stravaFirst ? apple : strava}
       <small>
-        Review before importing. New workouts appear in Workout → History.
-        Workouts starting within a minute of an existing session are skipped.
+        {user
+          ? "Review before importing."
+          : "Sample imports stay in this browser. Sign in first to save to your account."}{" "}
+        Find saved workouts in Workout → History. Sessions starting within one
+        minute of an existing workout are skipped.
       </small>
     </div>
   );

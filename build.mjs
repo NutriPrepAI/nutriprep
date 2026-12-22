@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 
 const result = await build({
-  entryPoints: { app: "src/main.jsx", appleWorker: "src/appleWorker.js" },
+  entryPoints: { app: "src/main.jsx", importWorker: "src/importWorker.js" },
   outdir: "dist",
   bundle: true,
   format: "esm",
