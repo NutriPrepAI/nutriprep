@@ -27,7 +27,7 @@ createServer(async (req, res) => {
   const path =
     new URL(req.url, "http://localhost").pathname.slice(1) || "index.html";
   if (
-    ["food-scan", "fitness-coach", "send-push"].includes(path) &&
+    ["food-scan", "food-text", "fitness-coach", "send-push"].includes(path) &&
     req.method === "POST"
   ) {
     if (

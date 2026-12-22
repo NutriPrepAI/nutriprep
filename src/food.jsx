@@ -6,6 +6,7 @@ import {
   Copy,
   Trash2,
   ScanBarcode,
+  Sparkles,
   ImagePlus,
   Utensils,
   Shuffle,
@@ -47,6 +48,7 @@ import {
   formatDay,
 } from "./model";
 import { invoke } from "./cloud";
+import { ScanTabs, TextMeal } from "./foodText";
 
 function foodImage(m) {
   if (/^data:image\/(jpeg|png|webp);base64,/.test(m.photo)) return m.photo;
@@ -180,6 +182,14 @@ export function Food() {
                 </button>
               </div>
             </div>
+            <button
+              className="describe-meal"
+              onClick={() => open({ id: "food-text" })}
+            >
+              <Sparkles />
+              <span>Describe your meal</span>
+              <b>AI Text</b>
+            </button>
             <MealRows />
             <div className="pair">
               <Button
@@ -539,7 +549,7 @@ function Recipe() {
 }
 function MealEditor() {
   const {
-    modal: { m = {}, j, type },
+    modal: { m = {}, j, type, detection },
     open,
     s,
     date,
@@ -598,9 +608,18 @@ function MealEditor() {
   }
   return (
     <Modal title={edit ? "Edit food" : "Log Food"}>
-      {!edit && (
-        <div className="mini-actions">
+      {detection && (
+        <button
+          className="link"
+          onClick={() => open({ id: "food-text", ...detection })}
+        >
+          Adjust detected portions
+        </button>
+      )}
+      {!edit && !detection && (
+        <div className="mini-actions log-actions">
           {[
+            [Sparkles, "AI Text", "food-text"],
             [Camera, "AI Scan", "scan"],
             [ScanBarcode, "Barcode", "barcode"],
             [Star, "Favourites", "favourites"],
@@ -620,6 +639,15 @@ function MealEditor() {
           required
           maxLength={140}
         />
+        {Array.isArray(m.detectedFoods) && (
+          <small>
+            {m.detectedFoods
+              .map(
+                (x) => x.name + " · " + round(x.grams * (portion || 0)) + " g",
+              )
+              .join("  /  ")}
+          </small>
+        )}
         <div className="pair">
           <Select
             label="Meal"
@@ -777,6 +805,7 @@ function Scan() {
   const meal = data && estimate(data, portions);
   return (
     <Modal title="AI Meal Scan">
+      <ScanTabs />
       <div className="stack">
         <p>
           Gemini estimates portions from your meal photo. Only send food images
@@ -998,6 +1027,7 @@ export function FoodDialog() {
     { id, type } = modal;
   if (id === "log" || id === "edit") return <MealEditor />;
   if (id === "scan") return <Scan />;
+  if (id === "food-text") return <TextMeal />;
   if (id === "recipe") return <Recipe />;
   if (id === "barcode")
     return (

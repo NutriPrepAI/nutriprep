@@ -288,9 +288,11 @@ function Studio({ account, status, exit }) {
     state = useRef(s);
   const view = new URLSearchParams(location.search).get("view");
   const [tab, setTab] = useState(
-      ["exercises", "adapt", "plan", "pairs"].includes(view)
-        ? "Workout"
-        : "Home",
+      view === "food-text"
+        ? "Food"
+        : ["exercises", "adapt", "plan", "pairs"].includes(view)
+          ? "Workout"
+          : "Home",
     ),
     [date, setDate] = useState(localDay),
     [modal, open] = useState(
@@ -298,7 +300,7 @@ function Studio({ account, status, exit }) {
         ? { id: "goals" }
         : view === "pairs"
           ? { id: "plan", pairs: true }
-          : view === "adapt" || view === "plan"
+          : view === "adapt" || view === "plan" || view === "food-text"
             ? { id: view }
             : null,
     );
@@ -308,6 +310,8 @@ function Studio({ account, status, exit }) {
       view === "exercises" ? "Exercises" : "My Plan",
     );
   const cfg = { ...defaults, ...s.settings };
+  // Hide the seeded name in sample profiles saved before the branding change.
+  if (!user && !cfg.sampleNameEdited) cfg.name = "";
   const dismiss = () => open(null);
   function change(f, message) {
     const next = structuredClone(state.current);
@@ -454,7 +458,7 @@ function Studio({ account, status, exit }) {
               Sample profile · Sign in
             </button>
           )}
-          <span>NutriPrep by Subodh · V23</span>
+          <span>NutriPrep · V23</span>
         </footer>
       </main>
       {modal &&
@@ -464,6 +468,7 @@ function Studio({ account, status, exit }) {
             "log",
             "edit",
             "scan",
+            "food-text",
             "barcode",
             "recipe",
             "favourites",

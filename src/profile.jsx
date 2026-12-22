@@ -366,7 +366,7 @@ export function Progress() {
   );
 }
 function Goals() {
-  const { cfg, s, change, dismiss } = useApp(),
+  const { cfg, user, s, change, dismiss } = useApp(),
     [error, setError] = useState("");
   const fields = [...keys, "stepGoal", "waterGoal", "sleepGoal"],
     labels = [...names, "Steps", "Water (ml)", "Sleep (h)"];
@@ -419,6 +419,11 @@ function Goals() {
           .map((x) => x.trim())
           .filter(Boolean);
         change((d) => {
+          if (!user) {
+            if (f.name || cfg.sampleNameEdited)
+              d.settings.sampleNameEdited = true;
+            else delete f.name;
+          }
           Object.assign(d.settings, f, { onboarded: true });
           if (f.weight && f.weight !== cfg.weight)
             d.weights[localDay()] = f.weight;

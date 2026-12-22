@@ -1,9 +1,11 @@
-NutriPrep by Subodh · V23
+NutriPrep · V23
 
 The mobile and desktop app includes a food diary, portion review, barcode lookup, meal plans, grocery lists, workout logging, progress charts, recovery check-ins, reminders and a Gemini coach. All 45 built-in exercise entries have in-app videos with speed and loop controls. Exercise credits are in assets/videos/CREDITS.md.
+
+Use Food → Describe your meal for editable text estimates. Workout → Change Plan offers Muscle pairs, including Back & Biceps, Chest & Triceps and Legs & Core. Workout → Injuries & health previews exercise adjustments. The original routine stays saved.
 
 Select a day from Home to review it. Tap Steps under Daily Activity to save a daily total from a phone or watch. Import multiple days from Progress using the included CSV format. Step totals are entered or imported manually. A recorded zero counts in the average. Missing values do not.
 
 The production build opens sign-in first. Explore sample profile uses separate browser storage. The private development preview opens that sample by default. Video playback, cloud saves and live AI require connectivity. Written exercise guides and the sample profile are available after the app has cached successfully.
 
-The site uses the existing Supabase project and the food-scan, fitness-coach and send-push functions. No database setup, data import or migration is required for existing users. Serve the release files over HTTPS at the configured GitHub Pages origin. Other origins require appropriate function CORS and authentication redirect configuration.
+The site uses the existing Supabase project and the food-scan, food-text, fitness-coach and send-push functions. No database setup, data import or migration is required for existing users. Serve the release files over HTTPS at the configured GitHub Pages origin. Other origins require appropriate function CORS and authentication redirect configuration.

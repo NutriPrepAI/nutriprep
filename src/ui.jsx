@@ -22,7 +22,6 @@ export const Brand = () => (
     <span className="emblem" />
     <div>
       Nutri<span>Prep</span>
-      <small>by Subodh</small>
     </div>
   </div>
 );

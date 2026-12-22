@@ -428,7 +428,7 @@ export function demo() {
   const s = normalise({
     settings: {
       ...defaults,
-      name: "Subodh Timsina",
+      name: "",
       weight: 63,
       height: 170,
       age: 29,

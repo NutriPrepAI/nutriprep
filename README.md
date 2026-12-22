@@ -1,4 +1,4 @@
-# NutriPrep by Subodh · V23
+# NutriPrep · V23
 
 NutriPrep is an installable fitness and nutrition tracker. Home, Food, Workout, Progress and Profile share a single diary. The AI Coach opens from Home.
 
@@ -12,7 +12,7 @@ npm run build
 npm start
 ```
 
-Open `http://localhost:3000/`. The preview server opens a sample profile by default. It forwards only the three named Supabase function routes, using the caller’s access token. It is intended for personal testing. The static GitHub Pages build opens sign-in first and calls Supabase directly.
+Open `http://localhost:3000/`. The preview server opens a sample profile by default. It forwards only the four named Supabase function routes, using the caller’s access token. It is intended for personal testing. The static GitHub Pages build opens sign-in first and calls Supabase directly.
 
 Run `npm run build` after changing source files. It refreshes the browser bundles, the alternate `studio23.html` entry and the service worker’s public file list. The worker caches the app shell and static assets. Cloud records and AI responses stay out of that cache.
 
@@ -56,6 +56,8 @@ The browser suite starts a temporary server on port 4315. It uses Chromium with 
 - Push scheduling uses the existing Sydney timezone and Supabase reminder tables. On iPhone, install the web app and grant notification permission. Calendar exports are also available. Voice dictation depends on browser speech support.
 
 ## Gemini
+
+Use **Food → Describe your meal** or **AI Scan → Text**. The authenticated `food-text` function validates the current user with Supabase Auth, then sends only the description to Gemini with a structured response schema. Review the detected foods, weights and nutrients before adding to the diary. The original description is not saved with the meal. Sample mode recognises a limited list locally, including the three examples shown. Estimates vary with preparation and serving sizes.
 
 The existing `food-scan` function analyses photos only after the user selects Analyse photo. Review the portions and nutrition before adding the meal. Coach messages and a short recent history go to `fitness-coach`. A checkbox controls whether to include daily totals, goals, diet and workout focus. Sample guidance uses local rules and sample portions use prefilled values.
 

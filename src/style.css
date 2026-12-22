@@ -235,14 +235,6 @@ header {
 .brand div span {
   color: #24adff;
 }
-.brand small {
-  font-weight: 600;
-  margin: 3px 0 0 1px;
-  line-height: 1.05;
-  font-size: 12px;
-  color: #c4d2e2;
-  letter-spacing: 0.03em;
-}
 .robot,
 .emblem {
   background: url(../assets/studio.png) left center/200% 100% no-repeat;
@@ -1442,10 +1434,6 @@ dialog::backdrop {
     font-size: 26px;
     letter-spacing: -1.45px;
   }
-  .brand small {
-    font-size: 11px;
-    margin-top: 1px;
-  }
   .header-in .emblem,
   .user-menu {
     display: none;
@@ -2283,4 +2271,131 @@ dialog:has(.exercise-guide) {
 }
 .day-assignments select {
   margin: 0;
+}
+
+/* Meal detection and portion review */
+.describe-meal,
+.estimate-total {
+  background: linear-gradient(108deg, #102f4b, #122139);
+  border: 1px solid #245070;
+  border-radius: 14px;
+  padding: 13px;
+}
+.describe-meal {
+  display: flex;
+  gap: 10px;
+  margin-top: 13px;
+  align-items: center;
+  width: 100%;
+  color: #c7dbef;
+  font-size: 14px;
+  text-align: left;
+}
+.describe-meal b {
+  color: #70d8ff;
+  font-size: 12px;
+  margin-left: auto;
+}
+.describe-meal svg,
+.text-meal-label svg {
+  color: #5ad5ff;
+}
+.mini-actions.log-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.text-meal-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: white;
+  font-weight: 600;
+  font-size: 16px;
+}
+.text-meal textarea {
+  resize: vertical;
+  line-height: 1.5;
+}
+.text-meal small {
+  display: block;
+  line-height: 1.5;
+}
+.text-meal h3 {
+  overflow-wrap: anywhere;
+}
+.text-meal .link {
+  align-self: center;
+  flex: none;
+}
+.meal-examples {
+  display: grid;
+  gap: 7px;
+  font-size: 13px;
+}
+.meal-examples button {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  align-items: center;
+  border: 1px solid #29445e;
+  border-radius: 12px;
+  min-height: 42px;
+  background: #132941;
+  color: #d6e6f5;
+  padding: 8px 11px;
+  text-align: left;
+}
+.meal-examples svg,
+.portion-row svg {
+  width: 16px;
+  height: 16px;
+}
+.meal-examples svg {
+  color: #70d8ff;
+}
+.portion-row {
+  display: grid;
+  align-items: center;
+  gap: 8px;
+  grid-template-columns: minmax(0, 1fr) 91px 34px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.portion-row .icon {
+  width: 34px;
+  color: #9fb1c7;
+}
+.portion-row label {
+  display: flex;
+  align-items: center;
+}
+.portion-row input {
+  padding: 8px 4px 8px 9px;
+}
+.estimate-total .spread b:last-child {
+  color: #65d2ff;
+}
+.estimate-total > div + div {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  font-size: 13px;
+  border-top: 1px solid #2c4861;
+  padding-top: 10px;
+  margin-top: 10px;
+}
+.estimate-total small {
+  font-size: 12px;
+}
+@media (max-width: 380px) {
+  .estimate-total > div + div {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .portion-row {
+    gap: 4px;
+    grid-template-columns: minmax(0, 1fr) 80px 34px;
+  }
 }

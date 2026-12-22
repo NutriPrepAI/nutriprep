@@ -456,6 +456,59 @@ try {
     "PASS workout adjustments, original routine restore, blocked suggestions and split edits during active and paused sessions",
   );
   await p.context().close();
+  p = await browser.newPage({
+    viewport: { width: 320, height: 700 },
+    serviceWorkers: "block",
+  });
+  init();
+  let textRequests = 0;
+  p.on("request", (r) => {
+    if (r.url().endsWith("/food-text")) textRequests++;
+  });
+  await p.goto(address + "?view=food-text");
+  await field("Describe your meal").fill("unrecognised food");
+  await click("Detect foods");
+  await modal()
+    .getByText(/Sample mode recognises/)
+    .waitFor();
+  await click("2 eggs, 1 roti and a cup of dal");
+  await click("Detect foods");
+  await text("477 kcal");
+  await field("Boiled egg (g)").fill("");
+  assert.ok(await btn("Review & log").isDisabled());
+  await field("Boiled egg (g)").fill("50");
+  await text("399.5 kcal");
+  await click("Remove Roti");
+  assert.ok(await modal().evaluate((d) => d.scrollWidth <= d.clientWidth));
+  await click("Review & log");
+  assert.equal(await field("Calories (kcal)").inputValue(), "287.5");
+  await click("Adjust detected portions");
+  assert.equal(await field("Boiled egg (g)").inputValue(), "50");
+  await click("Review & log");
+  await field("Servings").fill("2");
+  await click("Add to diary");
+  const savedMeal = (await record()).meals[today].at(-1);
+  assert.equal(savedMeal.cal, 575);
+  assert.deepEqual(savedMeal.detectedFoods, [
+    { name: "Boiled egg", grams: 50 },
+    { name: "Dal", grams: 200 },
+  ]);
+  assert.equal(savedMeal.description, undefined);
+  assert.equal(textRequests, 0);
+  await click("Add Lunch");
+  await click("AI Text");
+  await field("Describe your meal").fill("2 eggs");
+  await click("Detect foods");
+  await click("Review & log");
+  assert.equal(
+    await p.getByRole("combobox", { name: "Meal", exact: true }).inputValue(),
+    "Lunch",
+  );
+  await click("Close");
+  console.log(
+    "PASS sample text meals, quantity changes, removal, serving scale, selected meal and no remote calls",
+  );
+  await p.context().close();
   p = await browser.newPage({ serviceWorkers: "block" });
   init();
   const user = {
@@ -508,6 +561,33 @@ try {
   await p.route("**/fitness-coach", (r) => {
     context = r.request().postDataJSON().context;
     return r.fulfill({ json: { answer: "Coach test answer" } });
+  });
+  let detections = 0;
+  await p.route("**/food-text", (r) => {
+    const request = r.request();
+    assert.equal(request.headers().authorization, "Bearer " + jwt);
+    assert.deepEqual(request.postDataJSON(), {
+      description: "Dinner: a cup of dal",
+    });
+    if (!detections++)
+      return r.fulfill({ status: 429, json: { error: "Try later." } });
+    return r.fulfill({
+      json: {
+        isFood: true,
+        mealName: "Dal",
+        items: [
+          {
+            name: "Dal",
+            grams: 200,
+            calories: 210,
+            protein: 12,
+            carbs: 32,
+            fat: 4,
+            fibre: 10,
+          },
+        ],
+      },
+    });
   });
   await p.route("**/food-scan", (r) =>
     r.fulfill({
@@ -589,12 +669,32 @@ try {
   await click("Save Reminder");
   await p.locator("#npReminderForm").waitFor({ state: "hidden" });
   await click("Close");
+  await click("AI Scan");
+  await click("Text");
+  await field("Describe your meal").fill("Dinner: a cup of dal");
+  await click("Detect foods");
+  await text("Try later.");
+  await click("Detect foods");
+  await field("Dal (g)").fill("150");
+  await click("Review & log");
+  assert.equal(row.revision, 8);
+  await click("Add to diary");
+  await text("Saved to cloud");
+  assert.equal(row.revision, 9);
+  const detected = Object.values(row.data.meals)[0].at(-1);
+  assert.equal(detected.type, "Dinner");
+  assert.equal(detected.cal, 157.5);
+  assert.equal(detected.protein, 9);
+  assert.ok(!JSON.stringify(row.data).includes("a cup of dal"));
+  console.log(
+    "PASS authenticated text estimates, minimal request, retry, scaling and explicit save",
+  );
   conflict = true;
   await click("Log water");
   await click("+ 250 ml");
   await click("Save water");
   await p.getByRole("alert").waitFor();
-  assert.equal(row.revision, 8);
+  assert.equal(row.revision, 9);
   console.log(
     "PASS mocked sign-in, authenticated scan review, coach privacy and revision conflict",
   );
