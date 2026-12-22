@@ -1,4 +1,4 @@
-NutriPrep by Subodh · V23
+NutriPrep · V23
 
 The mobile and desktop app includes a food diary, portion review, barcode lookup, meal plans, grocery lists, workout logging, progress charts, recovery check-ins, reminders and a Gemini coach. All 45 built-in exercise entries have in-app videos with speed and loop controls. Exercise credits are in assets/videos/CREDITS.md.
 
