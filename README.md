@@ -1,4 +1,4 @@
-# NutriPrep by Subodh · V23
+# NutriPrep · V23
 
 NutriPrep is an installable fitness and nutrition tracker. Home, Food, Workout, Progress and Profile share a single diary. The AI Coach opens from Home.
 
