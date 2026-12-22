@@ -1,6 +1,14 @@
 import { createClient } from "@supabase/supabase-js";
+import { stravaCallback } from "./strava";
 import { writer } from "./store";
 import { normalise } from "./model";
+// Remove Strava's temporary code before Supabase inspects authentication URLs.
+let returned = stravaCallback(new URL(location.href));
+export function takeStravaCallback() {
+  const value = returned;
+  returned = null;
+  return value;
+}
 const { url, key } = window.NP_CONFIG;
 export const client = createClient(url, key, {
   auth: {

@@ -70,6 +70,7 @@ export function normalise(record) {
     "studioFavourites",
     "work",
     "studioSessions",
+    "importedWorkouts",
     "dailyPlans",
     "progressPhotos",
   ]) {
@@ -148,6 +149,16 @@ export function backup(raw) {
   if (
     invalidSessions ||
     invalidWorkouts ||
+    s.importedWorkouts.some(
+      (w) =>
+        !w ||
+        !["Apple Health", "Strava"].includes(w.source) ||
+        typeof w.day !== "string" ||
+        !Number.isFinite(Date.parse(w.date)) ||
+        badDay(w.localDate) ||
+        !(w.minutes > 0) ||
+        !Number.isFinite(w.minutes),
+    ) ||
     [s.studioActive, s.activeTraining].some(
       (a) => a != null && (!Number.isInteger(a.index) || !a.items?.[a.index]),
     ) ||

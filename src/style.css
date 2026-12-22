@@ -2399,3 +2399,41 @@ dialog:has(.exercise-guide) {
     grid-template-columns: minmax(0, 1fr) 80px 34px;
   }
 }
+.connections p {
+  font-size: 14px;
+  line-height: 1.5;
+  color: #c1d0e2;
+}
+.connections .adapt-summary {
+  gap: 14px;
+}
+.connections label.file {
+  font-size: 14px;
+  white-space: normal;
+}
+.connections .strava-panel {
+  background: linear-gradient(130deg, #1c2839, #162234);
+  border-color: #34465f;
+}
+.strava-panel h3 svg {
+  color: #ff773f;
+}
+.strava-panel h3 {
+  color: #fff;
+}
+.strava-connect {
+  background: #fc4c02;
+  color: white;
+}
+.import-list {
+  max-height: 210px;
+  overflow-y: auto;
+}
+.import-list .spread {
+  padding: 9px 0;
+  font-size: 12px;
+}
+.import-list .spread b {
+  white-space: nowrap;
+  flex: none;
+}

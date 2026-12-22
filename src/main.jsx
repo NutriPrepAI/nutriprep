@@ -30,7 +30,14 @@ import {
   active,
   number,
 } from "./model";
-import { client, redirect, loadCloud, loadSample, session } from "./cloud";
+import {
+  takeStravaCallback,
+  client,
+  redirect,
+  loadCloud,
+  loadSample,
+  session,
+} from "./cloud";
 import {
   Context,
   useApp,
@@ -286,23 +293,30 @@ function Studio({ account, status, exit }) {
   const { user, queue } = account;
   const [s, set] = useState(account.data),
     state = useRef(s);
-  const view = new URLSearchParams(location.search).get("view");
+  const [callback] = useState(takeStravaCallback);
+  const view = callback
+    ? "connections"
+    : new URLSearchParams(location.search).get("view");
   const [tab, setTab] = useState(
-      view === "food-text"
-        ? "Food"
-        : ["exercises", "adapt", "plan", "pairs"].includes(view)
-          ? "Workout"
-          : "Home",
+      view === "connections"
+        ? "Progress"
+        : view === "food-text"
+          ? "Food"
+          : ["exercises", "adapt", "plan", "pairs"].includes(view)
+            ? "Workout"
+            : "Home",
     ),
     [date, setDate] = useState(localDay),
     [modal, open] = useState(
-      user && !Object.keys(s.settings).length
-        ? { id: "goals" }
-        : view === "pairs"
-          ? { id: "plan", pairs: true }
-          : view === "adapt" || view === "plan" || view === "food-text"
-            ? { id: view }
-            : null,
+      view === "connections"
+        ? { id: "connections", callback }
+        : user && !Object.keys(s.settings).length
+          ? { id: "goals" }
+          : view === "pairs"
+            ? { id: "plan", pairs: true }
+            : view === "adapt" || view === "plan" || view === "food-text"
+              ? { id: view }
+              : null,
     );
   const [toast, notify] = useState(""),
     [foodTab, setFoodTab] = useState("Diary"),

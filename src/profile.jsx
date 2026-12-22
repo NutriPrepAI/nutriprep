@@ -52,10 +52,13 @@ import {
   diets,
   sessionDay,
 } from "./model";
+import { Connections } from "./connections";
+import { allWorkouts } from "./activityImports";
 import { parseHealth, health, applyHealth } from "./health";
 import { client } from "./cloud";
 import { Barcode } from "./food";
 const titles = {
+  connections: "Connect apps",
   goals: "My Goals",
   adapt: "Injuries & health",
   plan: "Change Plan",
@@ -94,6 +97,7 @@ export function Profile() {
     [Pill, "supps", "Daily intake and nutrition", "purple"],
     [Bell, "reminders", "Routine and notifications", "gold"],
     [HeartPulse, "checkin", "Sleep, stress & readiness", "green"],
+    [HeartPulse, "connections", "Apple Health & Strava", "cyan"],
     [Database, "account", "Login, recovery and data", "blue"],
   ];
   return (
@@ -211,9 +215,7 @@ export function Progress() {
     avg = entries.length
       ? round(entries.reduce((a, b) => a + +b, 0) / entries.length)
       : 0;
-  const sessions = [...s.work, ...s.studioSessions].filter((w) =>
-    dates.includes(sessionDay(w)),
-  );
+  const sessions = allWorkouts(s).filter((w) => dates.includes(sessionDay(w)));
   const habits = s.habits[date] || {};
   return (
     <>
@@ -308,6 +310,14 @@ export function Progress() {
         </div>
         <div className="stack">
           <section className="card">
+            <Row
+              icon={HeartPulse}
+              color="cyan"
+              sub="Apple Health & Strava"
+              onClick={() => open({ id: "connections" })}
+            >
+              Connect apps
+            </Row>
             <Row
               icon={Camera}
               sub={s.progressPhotos.length + " photos"}
@@ -860,6 +870,7 @@ function Reminders() {
 export function ProfileDialog() {
   const {
       modal: { id },
+      open,
       s,
       change,
       dismiss,
@@ -898,6 +909,7 @@ export function ProfileDialog() {
     }
   }
   const contents = {
+    connections: <Connections />,
     goals: <Goals />,
     checkin: <CheckIn />,
     water: <CheckIn />,
@@ -1036,6 +1048,9 @@ export function ProfileDialog() {
             </p>
             <small>date,weight,fat,bmi,lean,visceral,water,steps</small>
             <input type="file" accept=".json,.csv" onChange={importFile} />
+            <Button onClick={() => open({ id: "connections" })}>
+              Apple Health &amp; Strava
+            </Button>
           </div>
         ))}
       <Message>{message}</Message>

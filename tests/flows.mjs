@@ -508,6 +508,45 @@ try {
   console.log(
     "PASS sample text meals, quantity changes, removal, serving scale, selected meal and no remote calls",
   );
+  await p.goto(address + "?view=connections");
+  const xml =
+    '<?xml version="1.0"?><HealthData><Record type="HKQuantityTypeIdentifierStepCount" sourceName="Watch" startDate="2020-03-01 10:30:00 +1100" value="1620"/><Record type="HKQuantityTypeIdentifierStepCount" sourceName="Phone" startDate="2020-03-01 10:30:00 +1100" value="720"/><Workout workoutActivityType="HKWorkoutActivityTypeRunning" startDate="2020-03-01 09:00:00 +1100" duration="20" durationUnit="min" totalDistance="3" totalDistanceUnit="km"/></HealthData>';
+  const { zipSync, strToU8 } = await import("fflate");
+  const appleFile = {
+    name: "export.zip",
+    mimeType: "application/zip",
+    buffer: Buffer.from(
+      zipSync({ "apple_health_export/export.xml": strToU8(xml) }),
+    ),
+  };
+  await field("Apple Health export").setInputFiles(appleFile);
+  await text("Review Apple Health import");
+  const stepSource = () =>
+    modal().getByRole("combobox", { name: "Step source" });
+  assert.equal(await stepSource().inputValue(), "");
+  await stepSource().selectOption("Watch");
+  await text("1,620 steps");
+  assert.equal((await record()).steps["2020-03-01"], undefined);
+  assert.ok(await modal().evaluate((d) => d.scrollWidth <= d.clientWidth));
+  await click("Import selected");
+  const imported = await record();
+  assert.equal(imported.steps["2020-03-01"], 1620);
+  assert.equal(imported.importedWorkouts[0].minutes, 20);
+  await p.getByText("Connect apps", { exact: true }).first().click();
+  await field("Apple Health export").setInputFiles(appleFile);
+  await stepSource().selectOption("Phone");
+  await modal()
+    .getByText(/matching workout/)
+    .waitFor();
+  assert.ok(await btn("Import selected").isDisabled());
+  await click("Cancel import");
+  await click("Close");
+  await nav("Workout");
+  await click("History");
+  await text("Running · 2020-03-01 · 20 min");
+  console.log(
+    "PASS Apple Health ZIP import, device selection, explicit save, duplicate protection and workout history",
+  );
   await p.context().close();
   p = await browser.newPage({ serviceWorkers: "block" });
   init();
@@ -689,12 +728,69 @@ try {
   console.log(
     "PASS authenticated text estimates, minimal request, retry, scaling and explicit save",
   );
+  let reads = 0;
+  await p.route("**/strava-sync", (route) => {
+    const req = route.request();
+    assert.equal(req.headers().authorization, "Bearer " + jwt);
+    if (req.postDataJSON().action === "configure")
+      return route.fulfill({ json: { clientId: "12345" } });
+    assert.deepEqual(req.postDataJSON(), {
+      action: "activities",
+      code: "example-code",
+    });
+    reads++;
+    return route.fulfill({
+      json: {
+        workouts: [
+          {
+            source: "Strava",
+            externalId: "strava-42",
+            day: "Ride",
+            localDate: "2026-03-01",
+            date: "2026-03-01T08:00:00.000Z",
+            minutes: 40,
+            distanceKm: 12.4,
+          },
+        ],
+      },
+    });
+  });
+  await p.route("https://www.strava.com/oauth/authorize**", async (route) => {
+    const params = new URL(route.request().url()).searchParams;
+    assert.equal(params.get("client_id"), "12345");
+    assert.equal(params.get("scope"), "activity:read");
+    assert.equal(params.get("redirect_uri"), address);
+    assert.match(params.get("state"), /^np-strava-/);
+    const redirect = new URL(address);
+    redirect.search = new URLSearchParams({
+      code: "example-code",
+      scope: "read,activity:read",
+      state: params.get("state"),
+    });
+    await route.fulfill({ status: 302, headers: { location: redirect.href } });
+  });
+  await nav("Progress");
+  await p.getByText("Connect apps", { exact: true }).click();
+  await click("Connect with Strava");
+  await text("Review Strava import");
+  assert.equal(reads, 1);
+  assert.equal(p.url(), address);
+  assert.equal(row.revision, 9);
+  await click("Import selected");
+  await text("Saved to cloud");
+  assert.equal(row.data.importedWorkouts[0].source, "Strava");
+  assert.equal(row.revision, 10);
+  assert.ok(!JSON.stringify(row).includes("example-code"));
+  await nav("Home");
+  console.log(
+    "PASS mocked Strava consent redirect, state, URL cleanup and reviewed cloud import",
+  );
   conflict = true;
   await click("Log water");
   await click("+ 250 ml");
   await click("Save water");
   await p.getByRole("alert").waitFor();
-  assert.equal(row.revision, 9);
+  assert.equal(row.revision, 10);
   console.log(
     "PASS mocked sign-in, authenticated scan review, coach privacy and revision conflict",
   );

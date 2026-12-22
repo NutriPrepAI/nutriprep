@@ -45,6 +45,7 @@ import {
 } from "./model";
 import { DemoIcon, ExerciseGuide, exercisePoster } from "./exerciseGuide";
 import { warm } from "./catalog";
+import { allWorkouts } from "./activityImports";
 import { Adjustments, AdjustButton, PlanGuidance } from "./adjustments";
 import { preferences, tailoredPool, unitFor } from "./adaptations";
 const groupNames = [...new Set(movements.map((x) => x.group))];
@@ -264,13 +265,25 @@ const setLabel = (set) =>
   (set.unit || "reps");
 function HistoryList() {
   const { s } = useApp();
-  const records = [...s.studioSessions, ...s.work].sort((a, b) =>
+  const records = allWorkouts(s).sort((a, b) =>
     (b.date || "").localeCompare(a.date || ""),
   );
   return (
     <section className="card medium">
       <SectionTitle icon={History}>Training History</SectionTitle>
       {records.map((w, i) => {
+        if (w.source && w.minutes && !w.items && !w.entries)
+          return (
+            <details key={i}>
+              <summary>
+                {w.day} · {sessionDay(w)} · {w.minutes} min
+              </summary>
+              <p>
+                {w.source}
+                {w.distanceKm ? " · " + w.distanceKm + " km" : ""}
+              </p>
+            </details>
+          );
         const sets = w.entries || setsOf(w);
         return (
           <details key={i}>

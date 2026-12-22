@@ -12,7 +12,7 @@ npm run build
 npm start
 ```
 
-Open `http://localhost:3000/`. The preview server opens a sample profile by default. It forwards only the four named Supabase function routes, using the caller’s access token. It is intended for personal testing. The static GitHub Pages build opens sign-in first and calls Supabase directly.
+Open `http://localhost:3000/`. The preview server opens a sample profile by default. It forwards only the five named Supabase function routes, using the caller’s access token. It is intended for personal testing. The static GitHub Pages build opens sign-in first and calls Supabase directly.
 
 Run `npm run build` after changing source files. It refreshes the browser bundles, the alternate `studio23.html` entry and the service worker’s public file list. The worker caches the app shell and static assets. Cloud records and AI responses stay out of that cache.
 
@@ -54,6 +54,13 @@ The browser suite starts a temporary server on port 4315. It uses Chromium with 
 - Profile → Account & Backup exports an unencrypted JSON file. Store it privately. Restore validates a NutriPrep backup, asks before replacing the current profile, and downloads the previous data first. Encrypted V14.1 exports must be unlocked with the original app.
 - Progress → Import accepts a JSON array or simple CSV with the columns in `health-import-example.csv`. Health imports update only the supplied fields on the specified dates. Body water is a percentage, independent of logged drinks.
 - Push scheduling uses the existing Sydney timezone and Supabase reminder tables. On iPhone, install the web app and grant notification permission. Calendar exports are also available. Voice dictation depends on browser speech support.
+
+## Apple Health and Strava
+
+Open **Progress → Connect apps** or **Profile → Connect apps**. Both flows show a review screen before writing data. New workout summaries appear in **Workout → History**. The app skips duplicate Strava IDs and workouts on the same local day that start within one minute of an existing one.
+
+- **Apple Health** reads an iPhone Health export (ZIP with `export.xml` or the XML file itself) locally in a web worker. It supports files and expanded XML up to 2 GiB. Step records are grouped by their recorded local start date and device source. Select one source to avoid adding Watch and phone counts. The totals can differ from Apple’s merged daily steps. Existing step totals are protected by default. Only confirmed daily counts and workout summaries enter the profile. This is a manual import.
+- **Strava** uses the authenticated `strava-sync` function. Register the app at [Strava API settings](https://www.strava.com/settings/api). Set the Authorization Callback Domain to the hostname serving the app, without a scheme or path. For GitHub Pages this is `nutriprepai.github.io`. Store `STRAVA_CLIENT_ID` and `STRAVA_CLIENT_SECRET` in Supabase Edge Function Secrets. Use the same host for sign-in, consent and return. The browser verifies state, account and expiry before sending the single-use code. Supabase exchanges it for read access and returns up to 200 non-private activity summaries from the last 90 days. Access and refresh tokens are never saved. Each sync starts in the app and requests consent. Check the Strava app’s athlete capacity before wider use.
 
 ## Gemini
 
