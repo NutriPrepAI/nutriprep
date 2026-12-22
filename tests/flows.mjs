@@ -1,3 +1,4 @@
+import { verifyPreviousMeals } from "./previousMeals.mjs";
 import { verifyInstall } from "./install.mjs";
 import { verifyWalk } from "./walk.mjs";
 import { verifyPlayback } from "./playback.mjs";
@@ -22,6 +23,7 @@ try {
     }),
   ]);
   browser = await chromium.launch({ executablePath });
+  await verifyPreviousMeals(browser, address);
   await verifyWalk(browser, address);
   await verifyInstall(browser, address);
   const errors = [];
@@ -759,13 +761,31 @@ try {
   console.log(
     "PASS authenticated text estimates, minimal request, retry, scaling and explicit save",
   );
+  const sourceMeals = structuredClone(row.data.meals[today]);
+  await nav("Food");
+  await click("Next day");
+  const nextDate = await field("Diary date").inputValue();
+  await click("Previous meals");
+  await modal().getByRole("checkbox").first().check();
+  assert.equal(row.revision, 9);
+  await modal()
+    .getByRole("button", { name: /^Add to / })
+    .click();
+  await text("Saved to cloud");
+  assert.equal(row.revision, 10);
+  assert.deepEqual(row.data.meals[nextDate], [sourceMeals[0]]);
+  assert.deepEqual(row.data.meals[today], sourceMeals);
+  assert.equal(row.data.extra, "preserved");
+  console.log(
+    "PASS previous meal saved to selected diary date in a single cloud update",
+  );
   await nav("Home");
   conflict = true;
   await click("Log water");
   await click("+ 250 ml");
   await click("Save water");
   await p.getByRole("alert").waitFor();
-  assert.equal(row.revision, 9);
+  assert.equal(row.revision, 10);
   console.log(
     "PASS mocked sign-in, authenticated scan review, coach privacy and revision conflict",
   );

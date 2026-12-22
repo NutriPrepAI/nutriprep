@@ -1,9 +1,10 @@
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useState, useRef, useMemo } from "react";
 import {
   Camera,
   Plus,
   Star,
   Copy,
+  History,
   Trash2,
   ScanBarcode,
   Sparkles,
@@ -41,6 +42,7 @@ import {
   total,
   groceries,
   delta,
+  localDay,
   round,
   matches,
   diets,
@@ -148,7 +150,9 @@ export function MealRows({ compact = false }) {
   );
 }
 export function Food() {
-  const { foodTab, setFoodTab, date, open } = useApp();
+  const { foodTab, setFoodTab, date, open, s } = useApp();
+  const today = localDay();
+  const yesterday = delta(date, -1);
   return (
     <>
       <PageTop title="Food">
@@ -173,11 +177,10 @@ export function Food() {
                   <Star />
                 </button>
                 <button
-                  className="icon"
-                  aria-label="Copy yesterday"
-                  onClick={() => open({ id: "copy" })}
+                  className="history-button"
+                  onClick={() => open({ id: "previous-meals" })}
                 >
-                  <Copy />
+                  <History /> Previous meals
                 </button>
               </div>
             </div>
@@ -190,6 +193,17 @@ export function Food() {
               <b>AI Text</b>
             </button>
             <MealRows />
+            {date < today && !!s.meals[date]?.length && (
+              <Button
+                className="full copy-today"
+                icon={Copy}
+                onClick={() =>
+                  open({ id: "previous-meals", source: date, target: today })
+                }
+              >
+                Copy to today
+              </Button>
+            )}
             <div className="pair">
               <Button
                 className="primary"
@@ -228,13 +242,17 @@ export function Food() {
               >
                 Favourites
               </Row>
-              <Row
-                icon={Copy}
-                color="purple"
-                onClick={() => open({ id: "copy" })}
-              >
-                Copy yesterday
-              </Row>
+              {!!s.meals[yesterday]?.length && (
+                <Row
+                  icon={Copy}
+                  color="purple"
+                  onClick={() =>
+                    open({ id: "previous-meals", source: yesterday, all: true })
+                  }
+                >
+                  {date === today ? "Copy yesterday" : "Copy previous day"}
+                </Row>
+              )}
               <Row
                 icon={BookOpen}
                 color="green"
@@ -622,6 +640,7 @@ function MealEditor() {
             [Camera, "AI Scan", "scan"],
             [ScanBarcode, "Barcode", "barcode"],
             [Star, "Favourites", "favourites"],
+            [History, "Previous meals", "previous-meals"],
           ].map(([Icon, label, id]) => (
             <Button key={id} icon={Icon} onClick={() => open({ id, type })}>
               {label}
@@ -850,7 +869,7 @@ export function Barcode({ onProduct }) {
   );
 }
 export function FoodDialog() {
-  const { modal, open, s, date, change, dismiss } = useApp(),
+  const { modal, open, s, change } = useApp(),
     { id, type } = modal;
   if (id === "log" || id === "edit") return <MealEditor />;
   if (id === "scan") return <Scan />;
@@ -869,44 +888,7 @@ export function FoodDialog() {
         </Button>
       </Modal>
     );
-  if (id === "copy") {
-    const prev = s.meals[delta(date, -1)] || [];
-    return (
-      <Modal title="Copy yesterday">
-        <p>
-          {prev.length
-            ? "Add " +
-              prev.length +
-              " entries to " +
-              formatDay(date) +
-              "? Existing meals will stay."
-            : "No meals logged on the previous day."}
-        </p>
-        {prev.map((m, i) => (
-          <p key={i}>
-            {m.name} · {m.cal} kcal
-          </p>
-        ))}
-        <Button
-          className="primary full"
-          disabled={!prev.length}
-          onClick={() => {
-            change((d) => {
-              (d.meals[date] ??= []).push(
-                ...structuredClone(prev).map((m) => {
-                  delete m.supplementId;
-                  return m;
-                }),
-              );
-            }, "Meals copied");
-            dismiss();
-          }}
-        >
-          Copy meals
-        </Button>
-      </Modal>
-    );
-  }
+  if (id === "previous-meals") return <PreviousMeals />;
   return (
     <Modal title="Favourites">
       {s.studioFavourites.length ? (
@@ -935,6 +917,215 @@ export function FoodDialog() {
         ))
       ) : (
         <p>Choose “Save as favourite” when you log or edit food.</p>
+      )}
+    </Modal>
+  );
+}
+
+function PreviousMeals() {
+  const { s, date, setDate, modal, change, dismiss } = useApp();
+  const target = modal.target || date;
+  const today = localDay();
+  const days = useMemo(() => {
+    const yesterday = delta(today, -1);
+    const year = today.slice(0, 4);
+    const short = new Intl.DateTimeFormat("en-GB", {
+      weekday: "short",
+      day: "numeric",
+      month: "short",
+    });
+    const full = new Intl.DateTimeFormat("en-GB", {
+      weekday: "short",
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+    });
+    return Object.keys(s.meals)
+      .filter(
+        (day) =>
+          day < target &&
+          s.meals[day].length &&
+          /^\d{4}-\d{2}-\d{2}$/.test(day) &&
+          Number.isFinite(Date.parse(day)),
+      )
+      .sort()
+      .reverse()
+      .map((day) => {
+        const label =
+          day === yesterday ? "Yesterday" : day === today ? "Today" : null;
+        return {
+          day,
+          label: label
+            ? label + " · " + formatDay(day, { day: "numeric", month: "short" })
+            : (day.startsWith(year) ? short : full).format(
+                new Date(day + "T12:00"),
+              ),
+        };
+      });
+  }, [target, today, s.meals]);
+  const [source, setSource] = useState(modal.source || days[0]?.day);
+  const entries = s.meals[source] || [];
+  const [selected, setSelected] = useState(() =>
+    modal.all ? entries.map((_, i) => i) : [],
+  );
+  const [category, setCategory] = useState(modal.type || "");
+  const submitted = useRef(false);
+  const when = (day) =>
+    formatDay(day, {
+      day: "numeric",
+      month: "short",
+      ...(day.slice(0, 4) !== today.slice(0, 4) ? { year: "numeric" } : {}),
+    });
+  const destination = target === today ? "today" : when(target);
+  const chosen = entries.filter((_, i) => selected.includes(i));
+  const all = chosen.length === entries.length;
+  const totals = total(chosen);
+  const duplicates = chosen.some((entry) =>
+    s.meals[target]?.some(
+      (current) =>
+        same(current, entry) && current.type === (category || entry.type),
+    ),
+  );
+
+  function add() {
+    if (submitted.current || !chosen.length || source >= target) return;
+    submitted.current = true;
+    const copies = structuredClone(chosen);
+    for (const meal of copies) {
+      // Logging the food again must not mark an earlier supplement as taken.
+      delete meal.supplementId;
+      if (category) meal.type = category;
+    }
+    change(
+      (d) => {
+        (d.meals[target] ??= []).push(...copies);
+      },
+      copies.length +
+        (copies.length === 1 ? " entry" : " entries") +
+        " added to " +
+        destination,
+    );
+    if (date !== target) setDate(target);
+    dismiss();
+  }
+  return (
+    <Modal title="Previous meals">
+      {!days.length ? (
+        <div className="stack">
+          <p>
+            No meals logged before {when(target)}. Once you log food, you can
+            reuse it on later days.
+          </p>
+          <Button onClick={dismiss}>Back to diary</Button>
+        </div>
+      ) : (
+        <div className="meal-history">
+          <div className="history-options">
+            <label>
+              From
+              <select
+                aria-label="Previous date"
+                value={source}
+                onChange={(e) => {
+                  setSource(e.target.value);
+                  setSelected([]);
+                }}
+              >
+                {days.map(({ day, label }) => (
+                  <option value={day} key={day}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Log as
+              <select
+                aria-label="Log as"
+                value={category}
+                onChange={(e) => setCategory(e.target.value)}
+              >
+                <option value="">Keep original</option>
+                {types.map((type) => (
+                  <option key={type}>{type}</option>
+                ))}
+              </select>
+            </label>
+          </div>
+          <div className="spread history-heading">
+            <b>
+              {entries.length} {entries.length === 1 ? "entry" : "entries"}
+            </b>
+            <button
+              type="button"
+              className="link"
+              onClick={() => setSelected(all ? [] : entries.map((_, i) => i))}
+            >
+              {all ? "Clear all" : "Select all"}
+            </button>
+          </div>
+          <div className="history-entries" key={source}>
+            {entries.map((meal, i) => {
+              const image = foodImage(meal);
+              const servings = meal.servings || 1;
+              return (
+                <label className="history-entry" key={i}>
+                  <input
+                    type="checkbox"
+                    checked={selected.includes(i)}
+                    onChange={(e) => {
+                      const checked = e.target.checked;
+                      setSelected((prior) =>
+                        checked ? [...prior, i] : prior.filter((j) => j !== i),
+                      );
+                    }}
+                  />
+                  {image ? (
+                    <img className="thumb" src={image} alt="" />
+                  ) : (
+                    <span className="tile">
+                      <Utensils />
+                    </span>
+                  )}
+                  <span className="grow">
+                    <b>{meal.name}</b>
+                    <small>
+                      {types.includes(meal.type) ? meal.type : "Snack"} ·{" "}
+                      {servings} {+servings === 1 ? "serving" : "servings"}
+                    </small>
+                  </span>
+                  <span className="history-cal">
+                    {round(+meal.cal || 0)} kcal
+                  </span>
+                </label>
+              );
+            })}
+          </div>
+          <div className="history-save">
+            <div className="spread" aria-live="polite">
+              <b>{chosen.length} selected</b>
+              <small>
+                {totals.cal} kcal · {totals.protein} g protein
+              </small>
+            </div>
+            {duplicates && (
+              <small className="history-match">
+                A matching meal is already logged for {destination}. Adding it
+                again creates a separate entry.
+              </small>
+            )}
+            <Button
+              className="primary full"
+              icon={Plus}
+              onClick={add}
+              disabled={!chosen.length}
+            >
+              {modal.all && source === modal.source && target === today
+                ? "Copy meals"
+                : "Add to " + destination}
+            </Button>
+          </div>
+        </div>
       )}
     </Modal>
   );

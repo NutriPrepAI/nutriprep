@@ -311,7 +311,7 @@ function Studio({ account, status, exit }) {
   const [tab, setTab] = useState(
       connections
         ? "Progress"
-        : ["food-text", "scan"].includes(view)
+        : ["food-text", "scan", "previous-meals"].includes(view)
           ? "Food"
           : ["exercises", "adapt", "plan", "pairs"].includes(view)
             ? "Workout"
@@ -335,6 +335,7 @@ function Studio({ account, status, exit }) {
                       view === "plan" ||
                       view === "food-text" ||
                       view === "scan" ||
+                      view === "previous-meals" ||
                       view === "gps"
                     ? { id: view }
                     : null,
@@ -362,7 +363,7 @@ function Studio({ account, status, exit }) {
     if (
       (modal?.id === "connections" && connections) ||
       (modal?.id === "walk" && view === "walk") ||
-      (["scan", "gps"].includes(view) && modal?.id === view)
+      (["scan", "gps", "previous-meals"].includes(view) && modal?.id === view)
     ) {
       const url = new URL(location.href);
       url.searchParams.delete("view");
@@ -534,7 +535,7 @@ function Studio({ account, status, exit }) {
             "barcode",
             "recipe",
             "favourites",
-            "copy",
+            "previous-meals",
             "supplement",
           ].includes(modal.id) ? (
           <FoodDialog />

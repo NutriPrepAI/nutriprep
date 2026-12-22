@@ -22,6 +22,12 @@ Open **Install** on Home, **Profile → Install NutriPrep** or [the local instal
 
 The local preview can optionally serve a signed Android test APK. Set `NP_ANDROID_APK` to the absolute path of that build when starting the server. Only that file is available through the fixed download URL. The static site does not include the APK. See [Android build and widget notes](widgets/README.md).
 
+## Reuse previous meals
+
+In **Food → Diary → Previous meals**, choose a logged day, select individual entries or **Select all**, then tap **Add to today**. The destination follows the diary date. You can also open an older day's diary and tap **Copy to today**. **Copy yesterday** preselects all of yesterday's entries when available.
+
+**Log as** keeps each meal's original category by default. Opening **Previous meals** from a specific meal's plus button selects that category instead. The picker previews calories and protein, flags matching meals and clears the selection when you switch dates. Saving appends independent entries, so editing a copy leaves its original intact. A copied supplement's nutrition does not mark the supplement as taken.
+
 ## Workout plans
 
 Open **Workout → Change Plan**, **My Training Plan → Edit split** or **Profile → Change Plan**. Select **Muscle pairs** to rotate Back & Biceps, Chest & Triceps and Legs & Core across the selected training days. Each day has its own menu. **Custom** also offers these three pairings alongside single muscles and other routines. Changes apply after **Save plan** and leave any in-progress session intact. The local preview can open [the editor](http://localhost:3000/?view=plan) or [the muscle pairs preset](http://localhost:3000/?view=pairs).
