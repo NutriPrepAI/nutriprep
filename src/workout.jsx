@@ -1,3 +1,4 @@
+import { TrainerLink } from "./motivation";
 import { useState, useEffect } from "react";
 import {
   Dumbbell,
@@ -510,9 +511,16 @@ export function Workout() {
                   </button>
                 ))}
               </div>
+              <TrainerLink />
               <AdjustButton day={day} />
             </section>
             <WorkoutHero p={p} day={day} onStart={start} />
+            {p.coached && !a && (
+              <small>
+                {p.phase} · {p.goal} · {p.items[0]?.rest || 90}s rest between
+                sets. Stop if you feel pain or dizziness.
+              </small>
+            )}
             {!p.blocked && (
               <details className="card warmup">
                 <summary>Warm-up · 5–10 min</summary>
@@ -966,6 +974,12 @@ function Session({ a, pause }) {
               {targets(x, s)} · {x.guide || lookup(x.name).guide}
             </small>
             <small>
+              {x.tip && (
+                <>
+                  {x.tip}
+                  <br />
+                </>
+              )}
               Previous session ·{" "}
               {prev ? prev.sets.map(setLabel).join(", ") : "No previous sets"}
             </small>
@@ -980,7 +994,7 @@ function Session({ a, pause }) {
                     reps: +fields.reps,
                     unit: unitFor(x.name),
                   });
-                  rec.restUntil = Date.now() + 90000;
+                  rec.restUntil = Date.now() + (x.rest || 90) * 1000;
                 });
                 tick(Date.now());
               }}
@@ -1014,7 +1028,7 @@ function Session({ a, pause }) {
                       ? last?.unit === "min"
                         ? last.reps
                         : 3
-                      : (last?.reps ?? (x.light ? 6 : 10))
+                      : (x.suggested ?? last?.reps ?? (x.light ? 6 : 10))
                   }
                   min="1"
                   max="3600"

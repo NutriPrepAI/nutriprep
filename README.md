@@ -28,6 +28,12 @@ In **Food → Diary → Previous meals**, choose a logged day, select individual
 
 **Log as** keeps each meal's original category by default. Opening **Previous meals** from a specific meal's plus button selects that category instead. The picker previews calories and protein, flags matching meals and clears the selection when you switch dates. Saving appends independent entries, so editing a copy leaves its original intact. A copied supplement's nutrition does not mark the supplement as taken.
 
+## Daily goals and Auto Trainer
+
+On Home, tap **Goals** or open `?view=cheers`. Edit the four daily targets, preview a celebration or explore the notification messages. Actual celebrations compare today's logged values before and after a change. The preview never edits a record. **Daily cheer settings** opens Reminders. Opt in while signed in on the installed web app. The existing Supabase scheduler handles a daily reminder at the selected time using the device timezone at setup. Update after travel. The service worker rotates generic messages without putting health details in the notification. **Pause daily cheers** disables this schedule across registered devices. Other reminders retain their previous schedules.
+
+Open **Workout → My Plan → Auto Trainer** or `?view=trainer`. Select a focus and 1, 3, 6, 9 or 12 calendar months. Preview the training days before saving. The program uses the current split, equipment, available minutes, completed gym days, logged sets and recent check-in. It starts with a foundation phase, builds when sessions are logged, eases every fourth week and reduces volume in the final phase. Health adjustments take priority. Existing custom exercises and explicit targets are preserved. The trainer suggests reps and rest intervals without increasing the weight automatically. Starting or stopping a goal leaves the workout history and active session intact.
+
 ## Workout plans
 
 Open **Workout → Change Plan**, **My Training Plan → Edit split** or **Profile → Change Plan**. Select **Muscle pairs** to rotate Back & Biceps, Chest & Triceps and Legs & Core across the selected training days. Each day has its own menu. **Custom** also offers these three pairings alongside single muscles and other routines. Changes apply after **Save plan** and leave any in-progress session intact. The local preview can open [the editor](http://localhost:3000/?view=plan) or [the muscle pairs preset](http://localhost:3000/?view=pairs).
@@ -67,7 +73,7 @@ The browser suite starts a temporary server on port 4315. It uses Chromium with 
 - The sample is stored separately in this browser. Signing in never imports its entries. It is intended for practice on a private device. Cloud saves require a connection.
 - Profile → Account & Backup exports an unencrypted JSON file. Store it privately. Restore validates a NutriPrep backup, asks before replacing the current profile, and downloads the previous data first. Encrypted V14.1 exports must be unlocked with the original app.
 - Progress → Import accepts a JSON array or simple CSV with the columns in `health-import-example.csv`. Health imports update only the supplied fields on the specified dates. Body water is a percentage, independent of logged drinks.
-- Push scheduling uses the existing Sydney timezone and Supabase reminder tables. On iPhone, install the web app and grant notification permission. Calendar exports are also available. Voice dictation depends on browser speech support.
+- Standard reminders use the existing Sydney timezone and Supabase reminder tables. Daily cheers use the selected device timezone. On iPhone, install the web app and grant notification permission. Calendar exports are also available. Voice dictation depends on browser speech support.
 
 ## Steps, walks and runs
 
@@ -86,6 +92,8 @@ See [phone setup](widgets/README.md) for Android background recording and widget
 Open **Progress → Apple Health**, **Profile → Apple Health** or **Workout → History → Import**. Review before saving. Workouts starting within one minute of an existing one on the same day are skipped. Older imports from retired services remain visible under **Imported** and survive backup and restore.
 
 - **Apple Health** reads an iPhone Health export (ZIP with `export.xml` or the XML file itself) locally in a web worker. It supports files and expanded XML up to 2 GiB. Step records are grouped by their recorded local start date and device source. Select one source to avoid adding Watch and phone counts. The totals can differ from Apple’s merged daily steps. Existing step totals are protected by default. Only confirmed daily counts and workout summaries enter the profile. This is a manual import.
+
+For a RENPHO scale, enable Body Fat Percentage sharing from RENPHO Health to Apple Health and check that readings appear in Health before exporting. Select the **Body fat source** in the review, confirm the percentages, then import. The last reading per local day for that source is used. Existing values are preserved by default. **Progress → Metric → Body fat** shows the trend. This uses the Apple Health export and requires no RENPHO credentials.
 
 ## Gemini
 

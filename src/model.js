@@ -1,3 +1,4 @@
+import { coachPlan, programStatus } from "./program.js";
 import { preferences, adjustedPlan } from "./adaptations.js";
 import { recipes, library } from "./catalog.js";
 export const keys = ["cal", "protein", "carbs", "fat", "fibre"];
@@ -397,7 +398,29 @@ export function trainingFocus(p, day) {
   ).replace(/^(Upper|Lower) body$/, "$1");
 }
 
-export function plan(s, day) {
+export function plan(s, day, today = localDay()) {
+  const base = basePlan(s, day);
+  if (
+    !s.trainerGoal ||
+    restricted(s) ||
+    base.adjusted ||
+    base.blocked ||
+    !base.items.length
+  )
+    return base;
+  const equipment = s.trainingPrefs?.equipment;
+  const pool = movements.filter(
+    (x) => !equipment?.length || equipment.includes(x.equipment),
+  );
+  return coachPlan(
+    base,
+    programStatus(s, today),
+    pool,
+    s.trainingPrefs?.duration,
+  );
+}
+
+function basePlan(s, day) {
   const p = s.studioTraining;
   const focus = trainingFocus(p, day);
   if (!p.days.includes(day)) return { focus, items: [] };

@@ -559,7 +559,7 @@ try {
   );
   await p.goto(address + "?view=connections");
   const xml =
-    '<?xml version="1.0"?><HealthData><Record type="HKQuantityTypeIdentifierStepCount" sourceName="Watch" startDate="2020-03-01 10:30:00 +1100" value="1620"/><Record type="HKQuantityTypeIdentifierStepCount" sourceName="Phone" startDate="2020-03-01 10:30:00 +1100" value="720"/><Workout workoutActivityType="HKWorkoutActivityTypeRunning" startDate="2020-03-01 09:00:00 +1100" duration="20" durationUnit="min" totalDistance="3" totalDistanceUnit="km"/></HealthData>';
+    '<?xml version="1.0"?><HealthData><Record type="HKQuantityTypeIdentifierBodyFatPercentage" sourceName="RENPHO Health" startDate="2020-03-01 07:00:00 +1100" unit="%" value="0.213"/><Record type="HKQuantityTypeIdentifierStepCount" sourceName="Watch" startDate="2020-03-01 10:30:00 +1100" value="1620"/><Record type="HKQuantityTypeIdentifierStepCount" sourceName="Phone" startDate="2020-03-01 10:30:00 +1100" value="720"/><Workout workoutActivityType="HKWorkoutActivityTypeRunning" startDate="2020-03-01 09:00:00 +1100" duration="20" durationUnit="min" totalDistance="3" totalDistanceUnit="km"/></HealthData>';
   const { zipSync, strToU8 } = await import("fflate");
   const appleFile = {
     name: "export.zip",
@@ -575,15 +575,23 @@ try {
   assert.equal(await stepSource().inputValue(), "");
   await stepSource().selectOption("Watch");
   await text("1,620 steps");
+  const bodyFat = () =>
+    modal().getByRole("combobox", { name: "Body fat source" });
+  assert.equal(await bodyFat().inputValue(), "");
+  await bodyFat().selectOption("RENPHO Health");
+  await text("21.3% body fat");
   assert.equal((await record()).steps["2020-03-01"], undefined);
   assert.ok(await modal().evaluate((d) => d.scrollWidth <= d.clientWidth));
   await click("Import selected");
   const imported = await record();
   assert.equal(imported.steps["2020-03-01"], 1620);
+  assert.equal(imported.health["2020-03-01"].fat, 21.3);
   assert.equal(imported.importedWorkouts[0].minutes, 20);
   await p.getByText("Apple Health", { exact: true }).first().click();
   await field("Apple Health export").setInputFiles(appleFile);
   await stepSource().selectOption("Phone");
+  await bodyFat().selectOption("RENPHO Health");
+  await text("0 new body fat readings · 1 kept");
   await modal()
     .getByText(/matching workout/)
     .waitFor();

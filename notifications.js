@@ -1,4 +1,3 @@
-
 (() => {
   "use strict";
 
@@ -13,19 +12,21 @@
     const s = await session();
     return {
       "Content-Type": "application/json",
-      "apikey": window.NP_CONFIG.key,
-      "Authorization": "Bearer " + s.access_token
+      apikey: window.NP_CONFIG.key,
+      Authorization: "Bearer " + s.access_token,
     };
   }
 
   async function call(action) {
     const response = await fetch(
-      window.NP_PREVIEW ? "./send-push" : window.NP_CONFIG.url + "/functions/v1/send-push",
+      window.NP_PREVIEW
+        ? "./send-push"
+        : window.NP_CONFIG.url + "/functions/v1/send-push",
       {
         method: "POST",
         headers: await headers(),
-        body: JSON.stringify({ action })
-      }
+        body: JSON.stringify({ action }),
+      },
     );
 
     const data = await response.json();
@@ -38,11 +39,11 @@
   }
 
   function convertKey(key) {
-    const base64 = (
-      key + "=".repeat((4 - key.length % 4) % 4)
-    ).replace(/-/g, "+").replace(/_/g, "/");
+    const base64 = (key + "=".repeat((4 - (key.length % 4)) % 4))
+      .replace(/-/g, "+")
+      .replace(/_/g, "/");
 
-    return Uint8Array.from(atob(base64), c => c.charCodeAt(0));
+    return Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
   }
 
   async function reminderRequest(query = "", method = "GET", body) {
@@ -51,13 +52,11 @@
       {
         method,
         headers: {
-          ...await headers(),
-          "Prefer": "return=representation"
+          ...(await headers()),
+          Prefer: "return=representation",
         },
-        ...(body !== undefined
-          ? { body: JSON.stringify(body) }
-          : {})
-      }
+        ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+      },
     );
 
     if (!response.ok) {
@@ -66,6 +65,101 @@
 
     return await response.json();
   }
+
+  async function registerDevice(registration, publicKey, expected) {
+    let subscription = await registration.pushManager.getSubscription();
+
+    if (!subscription) {
+      subscription = await registration.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: publicKey,
+      });
+    }
+
+    const s = await session();
+
+    if (expected && s.user.id !== expected)
+      throw Error("Account changed. Please retry.");
+    const response = await fetch(
+      window.NP_CONFIG.url + "/rest/v1/push_subscriptions?on_conflict=endpoint",
+      {
+        method: "POST",
+        headers: {
+          ...(await headers()),
+          Prefer: "resolution=merge-duplicates,return=minimal",
+        },
+        body: JSON.stringify({
+          user_id: s.user.id,
+          endpoint: subscription.endpoint,
+          subscription: subscription.toJSON(),
+          device_name: "NutriPrep device",
+          enabled: true,
+        }),
+      },
+    );
+
+    if (!response.ok) {
+      throw new Error("Registration failed: " + response.status);
+    }
+  }
+
+  // Use the existing scheduler. Only time, timezone and a generic message
+  // are stored. The installed service worker rotates the message locally.
+  window.npDailyPush = {
+    async get() {
+      const rows = await reminderRequest(
+        "?select=*&reminder_type=eq.daily_cheer&order=enabled.desc",
+      );
+      return rows[0] || null;
+    },
+    async save({ enabled, time, zone, userId }) {
+      if (enabled) {
+        if (!(
+          "Notification" in window &&
+          "PushManager" in window &&
+          "serviceWorker" in navigator
+        ))
+          throw Error(
+            "Open the installed Home Screen app in a browser that supports notifications.",
+          );
+        if ((await Notification.requestPermission()) !== "granted")
+          throw Error(
+            "Notifications are off. Allow them in your device settings to receive cheers.",
+          );
+        await navigator.serviceWorker.register("./sw.js");
+        const registration = await navigator.serviceWorker.ready;
+        const { publicKey } = await call("public-key");
+        await registerDevice(registration, convertKey(publicKey), userId);
+      }
+      if ((await session()).user.id !== userId)
+        throw Error("Account changed. Please retry.");
+      const existing = await this.get();
+      if (!enabled && !existing) return null;
+      const settings = enabled
+        ? {
+            reminder_type: "daily_cheer",
+            title: "NutriPrep · Daily cheer",
+            message: "Small steps count. Take a moment for yourself today.",
+            reminder_time: time,
+            timezone: zone,
+            days: [1, 2, 3, 4, 5, 6, 7],
+            enabled: true,
+          }
+        : { enabled: false };
+      const rows = existing
+        ? await reminderRequest(
+            "?reminder_type=eq.daily_cheer",
+            "PATCH",
+            settings,
+          )
+        : await reminderRequest("", "POST", { ...settings, user_id: userId });
+      if (!rows.length)
+        throw Error(
+          "Your setting could not be confirmed. Reopen reminders to check.",
+        );
+      return rows[0];
+    },
+  };
 
   function install() {
     const profile = document.getElementById("profile");
@@ -230,10 +324,9 @@
 
     profile.prepend(panel);
 
-    const $ = id => panel.querySelector("#" + id);
-    const show = text => $("npPushStatus").textContent = text;
-    const reminderStatus = text =>
-      $("npReminderStatus").textContent = text;
+    const $ = (id) => panel.querySelector("#" + id);
+    const show = (text) => ($("npPushStatus").textContent = text);
+    const reminderStatus = (text) => ($("npReminderStatus").textContent = text);
 
     let registration;
     let publicKey;
@@ -252,16 +345,15 @@
 
     $("npEnable").onclick = async () => {
       try {
-        if (!("Notification" in window) ||
-            !("PushManager" in window) ||
-            !("serviceWorker" in navigator)) {
-          throw new Error(
-            "Open the installed NutriPrep Home Screen app."
-          );
+        if (
+          !("Notification" in window) ||
+          !("PushManager" in window) ||
+          !("serviceWorker" in navigator)
+        ) {
+          throw new Error("Open the installed NutriPrep Home Screen app.");
         }
 
-        const permission =
-          await window.Notification.requestPermission();
+        const permission = await window.Notification.requestPermission();
 
         if (permission !== "granted") {
           throw new Error("Notification permission not granted.");
@@ -269,7 +361,6 @@
 
         show("Preparing notifications...");
         await prepare();
-
       } catch (error) {
         show(error.message);
       }
@@ -279,46 +370,9 @@
       try {
         show("Registering device...");
 
-        let subscription =
-          await registration.pushManager.getSubscription();
-
-        if (!subscription) {
-          subscription = await registration.pushManager.subscribe({
-            userVisibleOnly: true,
-            applicationServerKey: publicKey
-          });
-        }
-
-        const s = await session();
-
-        const response = await fetch(
-          window.NP_CONFIG.url +
-          "/rest/v1/push_subscriptions?on_conflict=endpoint",
-          {
-            method: "POST",
-            headers: {
-              ...await headers(),
-              "Prefer": "resolution=merge-duplicates,return=minimal"
-            },
-            body: JSON.stringify({
-              user_id: s.user.id,
-              endpoint: subscription.endpoint,
-              subscription: subscription.toJSON(),
-              device_name: "NutriPrep device",
-              enabled: true
-            })
-          }
-        );
-
-        if (!response.ok) {
-          throw new Error(
-            "Registration failed: " + response.status
-          );
-        }
-
+        await registerDevice(registration, publicKey);
         $("npTest").disabled = false;
         show("Device registered successfully!");
-
       } catch (error) {
         show(error.message);
       }
@@ -330,10 +384,11 @@
 
         const result = await call("test");
 
-        show(result.success
-          ? "Notification sent successfully!"
-          : "Notification delivery failed.");
-
+        show(
+          result.success
+            ? "Notification sent successfully!"
+            : "Notification delivery failed.",
+        );
       } catch (error) {
         show(error.message);
       }
@@ -341,10 +396,7 @@
 
     // REMINDER MANAGEMENT
 
-    const days = [
-      "Mon", "Tue", "Wed", "Thu",
-      "Fri", "Sat", "Sun"
-    ];
+    const days = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
     const presets = {
       breakfast: ["Breakfast", "Time for breakfast!", "07:00"],
@@ -355,7 +407,7 @@
       workout: ["Gym workout", "Time for your workout!", "17:00"],
       calories: ["Log calories", "Remember to log your meals.", "21:00"],
       weight: ["Weight check-in", "Record your weight today.", "07:00"],
-      custom: ["", "", "09:00"]
+      custom: ["", "", "09:00"],
     };
 
     let editingId = null;
@@ -374,9 +426,7 @@
     });
 
     function dayInputs() {
-      return Array.from(
-        $("npReminderDays").querySelectorAll("input")
-      );
+      return Array.from($("npReminderDays").querySelectorAll("input"));
     }
 
     function applyPreset() {
@@ -392,31 +442,29 @@
     function openForm(reminder = null) {
       editingId = reminder ? reminder.id : null;
 
-      $("npFormTitle").textContent =
-        reminder ? "Edit reminder" : "New reminder";
+      $("npFormTitle").textContent = reminder
+        ? "Edit reminder"
+        : "New reminder";
 
       if (reminder) {
-        $("npReminderType").value =
-          presets[reminder.reminder_type]
-            ? reminder.reminder_type : "custom";
+        $("npReminderType").value = presets[reminder.reminder_type]
+          ? reminder.reminder_type
+          : "custom";
 
         $("npReminderTitle").value = reminder.title;
         $("npReminderMessage").value = reminder.message;
-        $("npReminderTime").value =
-          reminder.reminder_time.slice(0, 5);
+        $("npReminderTime").value = reminder.reminder_time.slice(0, 5);
 
         $("npReminderEnabled").checked = reminder.enabled;
 
-        dayInputs().forEach(input => {
-          input.checked =
-            reminder.days.includes(Number(input.value));
+        dayInputs().forEach((input) => {
+          input.checked = reminder.days.includes(Number(input.value));
         });
-
       } else {
         $("npReminderType").value = "breakfast";
         applyPreset();
         $("npReminderEnabled").checked = true;
-        dayInputs().forEach(input => input.checked = true);
+        dayInputs().forEach((input) => (input.checked = true));
       }
 
       $("npReminderForm").hidden = false;
@@ -442,7 +490,7 @@
 
       try {
         const reminders = await reminderRequest(
-          "?select=*&order=reminder_time.asc"
+          "?select=*&reminder_type=neq.daily_cheer&order=reminder_time.asc",
         );
 
         const list = $("npReminderList");
@@ -453,7 +501,7 @@
             "No reminders yet. Tap Add Reminder to create one.";
         }
 
-        reminders.forEach(reminder => {
+        reminders.forEach((reminder) => {
           const card = document.createElement("div");
           card.className = "np-reminder-card";
 
@@ -468,11 +516,12 @@
           message.textContent = reminder.message;
 
           const repeat = document.createElement("p");
-          repeat.textContent = reminder.days.length === 7
-            ? "Every day"
-            : days.filter((day, i) =>
-                reminder.days.includes(i + 1)
-              ).join(", ");
+          repeat.textContent =
+            reminder.days.length === 7
+              ? "Every day"
+              : days
+                  .filter((day, i) => reminder.days.includes(i + 1))
+                  .join(", ");
 
           const actions = document.createElement("div");
           actions.className = "np-reminder-actions";
@@ -483,10 +532,7 @@
           toggle.type = "checkbox";
           toggle.checked = reminder.enabled;
 
-          toggleLabel.append(
-            toggle,
-            document.createTextNode(" Enabled")
-          );
+          toggleLabel.append(toggle, document.createTextNode(" Enabled"));
 
           toggle.onchange = async () => {
             toggle.disabled = true;
@@ -495,15 +541,13 @@
               await reminderRequest(
                 "?id=eq." + encodeURIComponent(reminder.id),
                 "PATCH",
-                { enabled: toggle.checked }
+                { enabled: toggle.checked },
               );
 
               await loadReminders();
-
             } catch (error) {
               toggle.checked = !toggle.checked;
               reminderStatus(error.message);
-
             } finally {
               toggle.disabled = false;
             }
@@ -524,13 +568,12 @@
             try {
               await reminderRequest(
                 "?id=eq." + encodeURIComponent(reminder.id),
-                "DELETE"
+                "DELETE",
               );
 
               if (editingId === reminder.id) closeForm();
 
               await loadReminders();
-
             } catch (error) {
               reminderStatus(error.message);
               remove.disabled = false;
@@ -542,21 +585,18 @@
           list.appendChild(card);
         });
 
-        reminderStatus(
-          reminders.length + " reminder(s) synced"
-        );
-
+        reminderStatus(reminders.length + " reminder(s) synced");
       } catch (error) {
         reminderStatus(error.message);
       }
     }
 
-    $("npReminderForm").onsubmit = async event => {
+    $("npReminderForm").onsubmit = async (event) => {
       event.preventDefault();
 
       const selectedDays = dayInputs()
-        .filter(input => input.checked)
-        .map(input => Number(input.value));
+        .filter((input) => input.checked)
+        .map((input) => Number(input.value));
 
       if (!selectedDays.length) {
         reminderStatus("Select at least one day.");
@@ -584,28 +624,26 @@
           reminder_time: $("npReminderTime").value,
           timezone: "Australia/Sydney",
           days: selectedDays,
-          enabled: $("npReminderEnabled").checked
+          enabled: $("npReminderEnabled").checked,
         };
 
         if (editingId) {
           await reminderRequest(
             "?id=eq." + encodeURIComponent(editingId),
             "PATCH",
-            payload
+            payload,
           );
         } else {
           await reminderRequest("", "POST", {
             ...payload,
-            user_id: s.user.id
+            user_id: s.user.id,
           });
         }
 
         closeForm();
         await loadReminders();
-
       } catch (error) {
         reminderStatus(error.message);
-
       } finally {
         $("npSaveReminder").disabled = false;
       }
@@ -614,7 +652,7 @@
     loadReminders();
   }
 
-  if (document.getElementById('root')) {
+  if (document.getElementById("root")) {
     window.installNotifications = install;
   } else {
     install();

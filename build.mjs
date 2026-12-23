@@ -1,3 +1,4 @@
+import { messages } from "./src/goals.js";
 import { build } from "esbuild";
 import { dirname } from "node:path";
 import {
@@ -52,7 +53,10 @@ const files = [
   ...Object.keys(result.metafile.outputs).sort(),
   ...assets.filter((path) => /\.(jpg|svg|png|woff2)$/.test(path)),
 ];
-const worker = readFileSync("src/worker.js", "utf8");
+const worker = readFileSync("src/worker.js", "utf8").replace(
+  "/*daily-rotation*/ []",
+  JSON.stringify(messages),
+);
 const version = createHash("sha256").update(worker);
 for (const f of files) version.update(f).update(readFileSync(f));
 writeFileSync(

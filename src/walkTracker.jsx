@@ -1,3 +1,4 @@
+import { GoalShortcut } from "./motivation";
 import { phone, openSteps, recording } from "./phone";
 import { RouteMap, ActivitySummary, keepRoute } from "./routeMap";
 import { GpsAccess } from "./gps";
@@ -389,7 +390,12 @@ export function StepCard() {
           </Button>
         )}
       </div>
-      {!walk && <BackgroundSteps />}
+      {!walk && (
+        <div className="step-links">
+          <BackgroundSteps />
+          <GoalShortcut />
+        </div>
+      )}
       {walk && (
         <>
           {modal?.id !== "walk" && (

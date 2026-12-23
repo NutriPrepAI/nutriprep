@@ -53,6 +53,7 @@ function workout(attrs) {
 // Runs in a worker. Do not read medical records, route files, or archive metadata into the profile.
 export async function readAppleHealth(file, progress = () => {}) {
   if (!/\.(xml|zip)$/i.test(file.name)) throw Error(badFile);
+  const fatSources = new Map();
   const steps = new Map(),
     workouts = [];
   let depth = 0;
@@ -61,6 +62,35 @@ export async function readAppleHealth(file, progress = () => {}) {
     depth++;
     if (depth === 1 && name !== "HealthData") throw Error(badFile);
     if (depth !== 2) return;
+    if (
+      name === "Record" &&
+      a.type === "HKQuantityTypeIdentifierBodyFatPercentage"
+    ) {
+      const time = timestamp(a.startDate || "");
+      const value = Number(a.value);
+      if (
+        !Number.isFinite(time) ||
+        !(value > 0 && value < 100) ||
+        a.unit !== "%"
+      )
+        return;
+      const day = a.startDate.slice(0, 10);
+      if (new Date(day + "T00:00:00Z").toISOString().slice(0, 10) !== day)
+        return;
+      const source = (a.sourceName || "Unknown device").slice(0, 100);
+      if (!fatSources.has(source)) fatSources.set(source, new Map());
+      const samples = fatSources.get(source);
+      if (samples.size >= 30000 || fatSources.size > 100) throw Error(tooLarge);
+      // Apple Health percentage quantities may be exported as a fraction.
+      const fat = Math.round((value < 1 ? 100 * value : value) * 100) / 100;
+      if (
+        fat > 0 &&
+        fat < 100 &&
+        (!samples.has(day) || samples.get(day).time < time)
+      )
+        samples.set(day, { time, fat });
+      return;
+    }
     if (name === "Workout") {
       const w = workout(a);
       if (w) workouts.push(w);
@@ -121,7 +151,15 @@ export async function readAppleHealth(file, progress = () => {}) {
         .sort(([a], [b]) => a.localeCompare(b)),
     }))
     .filter((x) => x.days.length);
-  if (!devices.length && !workouts.length)
-    throw Error("No step counts or workouts were found in this export.");
-  return { devices, workouts };
+  const bodyFat = [...fatSources]
+    .map(([name, days]) => ({
+      name,
+      days: [...days]
+        .map(([date, v]) => [date, v.fat])
+        .sort(([a], [b]) => a.localeCompare(b)),
+    }))
+    .filter((x) => x.days.length);
+  if (!devices.length && !workouts.length && !bodyFat.length)
+    throw Error("No steps, body fat or workouts were found in this export.");
+  return { devices, workouts, bodyFat };
 }
