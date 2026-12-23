@@ -7,11 +7,14 @@ function Review({ data, reset }) {
   const dates = useMemo(
     () =>
       [
+        ...data.bodyFat.flatMap((d) => d.days.map(([day]) => day)),
         ...data.devices.flatMap((d) => d.days.map(([day]) => day)),
         ...data.workouts.map((w) => w.localDate),
       ].sort(),
     [data],
   );
+  const [fatDevice, setFatDevice] = useState("");
+  const [replaceFat, setReplaceFat] = useState(false);
   const [device, setDevice] = useState(
     data.devices.length === 1 ? data.devices[0].name : "",
   );
@@ -25,13 +28,19 @@ function Review({ data, reset }) {
   const valid =
     from && to && from <= to && from >= dates[0] && to <= dates.at(-1);
   const options = useMemo(
-    () => ({ from, to, device, replace, includeWorkouts }),
-    [from, to, device, replace, includeWorkouts],
+    () => ({
+      from,
+      to,
+      device,
+      replace,
+      includeWorkouts,
+      fatDevice,
+      replaceFat,
+    }),
+    [from, to, device, replace, includeWorkouts, fatDevice, replaceFat],
   );
-  const { steps, workouts, duplicates, skippedSteps } = useMemo(
-    () => reviewActivities(s, data, options),
-    [s, data, options],
-  );
+  const { steps, workouts, duplicates, skippedSteps, bodyFat, keptFat } =
+    useMemo(() => reviewActivities(s, data, options), [s, data, options]);
   function save() {
     change((d) => {
       const confirmed = reviewActivities(d, data, options);
@@ -66,6 +75,41 @@ function Review({ data, reset }) {
         />
       </div>
       {!valid && <Message>Choose a valid date range.</Message>}
+      {!!data.bodyFat.length && (
+        <>
+          <label>
+            Body fat source
+            <select
+              value={fatDevice}
+              onChange={(e) => {
+                setFatDevice(e.target.value);
+                setReplaceFat(false);
+              }}
+            >
+              <option value="">Skip body fat</option>
+              {data.bodyFat.map((d) => (
+                <option key={d.name} value={d.name}>
+                  {d.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <small>
+            Choose RENPHO Health or another source. Review the latest reading
+            per local day before saving.
+          </small>
+          {fatDevice && (
+            <label className="check">
+              <input
+                type="checkbox"
+                checked={replaceFat}
+                onChange={(e) => setReplaceFat(e.target.checked)}
+              />
+              Replace existing body fat readings on matching dates
+            </label>
+          )}
+        </>
+      )}
       {!!data.devices.length && (
         <>
           <label>
@@ -121,6 +165,11 @@ function Review({ data, reset }) {
           )}
           {workouts.length} {workouts.length === 1 ? "workout" : "workouts"}
         </b>
+        {fatDevice && (
+          <b>
+            {bodyFat.length} new body fat readings · {keptFat} kept
+          </b>
+        )}
         {!!skippedSteps && (
           <small>
             {skippedSteps} existing step{" "}
@@ -133,10 +182,22 @@ function Review({ data, reset }) {
             skipped
           </small>
         )}
-        {steps.length + workouts.length === 0 && (
+        {steps.length + workouts.length + bodyFat.length === 0 && (
           <small>No new entries in this selection.</small>
         )}
         <div className="import-list">
+          {bodyFat
+            .slice(-shown)
+            .reverse()
+            .map(([day, v]) => (
+              <div key={"fat-" + day} className="spread">
+                <span>{day}</span>
+                <b>
+                  {s.health[day]?.fat != null && s.health[day].fat + "% → "}
+                  {v.fat}% body fat
+                </b>
+              </div>
+            ))}
           {steps
             .slice(-shown)
             .reverse()
@@ -155,7 +216,9 @@ function Review({ data, reset }) {
             </div>
           ))}
         </div>
-        {(workouts.length > shown || steps.length > shown) && (
+        {(workouts.length > shown ||
+          steps.length > shown ||
+          bodyFat.length > shown) && (
           <>
             <small>
               Showing up to {shown} entries per category. Selections include
@@ -170,7 +233,9 @@ function Review({ data, reset }) {
       <Button
         icon={Check}
         className="primary"
-        disabled={!valid || (!steps.length && !workouts.length)}
+        disabled={
+          !valid || (!steps.length && !workouts.length && !bodyFat.length)
+        }
         onClick={save}
       >
         Import selected
@@ -243,9 +308,22 @@ export function Connections() {
         <HeartPulse /> Import from iPhone
       </h3>
       <p>
-        Import steps and workouts. In Health on iPhone, tap your profile
-        picture, then Export All Health Data. Save the ZIP to Files.
+        Import steps, body fat and workouts. In Health on iPhone, tap your
+        profile picture, then Export All Health Data. Save the ZIP to Files.
       </p>
+      <details className="widget-instructions">
+        <summary>Body fat from RENPHO Health</summary>
+        <p>
+          In RENPHO Health, connect Apple Health and allow it to write Body Fat
+          Percentage. Sync your scale and check Health → Body Measurements →
+          Body Fat Percentage.
+        </p>
+        <p>
+          Export Apple Health after syncing. Choose RENPHO as the body fat
+          source here, review the values and tap Import selected. View changes
+          in Progress → Body fat. Repeat to update.
+        </p>
+      </details>
       <label className="file btn primary">
         <Upload />
         Choose Apple Health export

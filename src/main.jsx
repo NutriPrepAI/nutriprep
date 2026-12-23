@@ -54,12 +54,16 @@ import {
   exportData,
 } from "./ui";
 import { Food, FoodDialog, MealRows } from "./food";
+import { dailyTargets, milestone } from "./goals";
+import { TargetSheet, TrainerSheet } from "./motivation";
+import { OfflineLibrary } from "./exerciseGuide";
 import { Workout, WorkoutDialog, WorkoutHero } from "./workout";
 import { Profile, Progress, ProfileDialog } from "./profile";
 import { InstallProvider, InstallLink } from "./install";
 import { useGpsAccess } from "./gps";
 import { Coach } from "./coach";
-import { widgetReading } from "./walk";
+import { clock, widgetReading } from "./walk";
+import { SavedActivity } from "./routeMap";
 import { StepCard, useWalk, WalkDialog } from "./walkTracker";
 
 const nav = {
@@ -193,6 +197,7 @@ function Auth({ onSample, onLogin, initial, error }) {
               {m}
             </button>
           ))}
+          {mode === "Sign in" && <OfflineLibrary />}
           {mode === "Sign in" && <InstallLink placement="auth" />}
           {!update && (
             <Button onClick={onSample}>Explore sample profile</Button>
@@ -272,6 +277,7 @@ function App() {
     return (
       <div className="gate">
         <Brand />
+        {!navigator.onLine && <OfflineLibrary />}
       </div>
     );
   return (
@@ -313,7 +319,7 @@ function Studio({ account, status, exit }) {
         ? "Progress"
         : ["food-text", "scan", "previous-meals"].includes(view)
           ? "Food"
-          : ["exercises", "adapt", "plan", "pairs"].includes(view)
+          : ["exercises", "adapt", "plan", "pairs", "trainer"].includes(view)
             ? "Workout"
             : "Home",
     ),
@@ -323,22 +329,24 @@ function Studio({ account, status, exit }) {
         ? { id: "connections" }
         : reading
           ? { id: "steps", reading }
-          : view === "walk"
-            ? { id: "walk" }
-            : view === "install"
-              ? null
-              : user && !Object.keys(s.settings).length
-                ? { id: "goals" }
-                : view === "pairs"
-                  ? { id: "plan", pairs: true }
-                  : view === "adapt" ||
-                      view === "plan" ||
-                      view === "food-text" ||
-                      view === "scan" ||
-                      view === "previous-meals" ||
-                      view === "gps"
-                    ? { id: view }
-                    : null,
+          : ["cheers", "trainer", "reminders"].includes(view)
+            ? { id: view }
+            : view === "walk"
+              ? { id: "walk" }
+              : view === "install"
+                ? null
+                : user && !Object.keys(s.settings).length
+                  ? { id: "goals" }
+                  : view === "pairs"
+                    ? { id: "plan", pairs: true }
+                    : view === "adapt" ||
+                        view === "plan" ||
+                        view === "food-text" ||
+                        view === "scan" ||
+                        view === "previous-meals" ||
+                        view === "gps"
+                      ? { id: view }
+                      : null,
     );
   const [toast, notify] = useState(""),
     [foodTab, setFoodTab] = useState("Diary"),
@@ -363,7 +371,14 @@ function Studio({ account, status, exit }) {
     if (
       (modal?.id === "connections" && connections) ||
       (modal?.id === "walk" && view === "walk") ||
-      (["scan", "gps", "previous-meals"].includes(view) && modal?.id === view)
+      [
+        "scan",
+        "gps",
+        "previous-meals",
+        "trainer",
+        "cheers",
+        "reminders",
+      ].includes(view)
     ) {
       const url = new URL(location.href);
       url.searchParams.delete("view");
@@ -375,10 +390,12 @@ function Studio({ account, status, exit }) {
     const next = structuredClone(state.current);
     const result = f(next);
     const value = result?.settings && result?.meals ? result : next;
+    const win = value === next ? milestone(state.current, value) : null;
     state.current = value;
     set(value);
     queue.save(value);
-    if (message) notify(message);
+    if (win) notify("🏆 " + win.text);
+    else if (message) notify(message);
   }
   function go(name, sub) {
     dismiss();
@@ -388,6 +405,17 @@ function Studio({ account, status, exit }) {
     if (name === "Home") setDate(localDay());
     window.scrollTo(0, 0);
   }
+  useEffect(() => {
+    const showGoals = (event) => {
+      if (event.data?.type === "daily-cheer" && !modal) {
+        go("Home");
+        open({ id: "cheers" });
+      }
+    };
+    navigator.serviceWorker?.addEventListener?.("message", showGoals);
+    return () =>
+      navigator.serviceWorker?.removeEventListener?.("message", showGoals);
+  }, [modal]);
   useEffect(() => {
     const warn = (e) => {
       if (queue.dirty()) {
@@ -493,6 +521,19 @@ function Studio({ account, status, exit }) {
             )}
           </div>
         )}
+        {tracker.walk && tab !== "Home" && (
+          <button className="activity-return" onClick={() => go("Home")}>
+            <span>
+              {tracker.walk.kind || "Walk"} ·{" "}
+              {tracker.walk.running ? "Live" : "Paused"}
+            </span>
+            <span>
+              {(tracker.walk.metres / 1000).toFixed(2)} km ·{" "}
+              {clock(tracker.walk.seconds)}
+            </span>
+            <ChevronRight />
+          </button>
+        )}
         {tab === "Home" ? (
           <Home />
         ) : tab === "Food" ? (
@@ -523,8 +564,14 @@ function Studio({ account, status, exit }) {
         </footer>
       </main>
       {modal &&
-        (modal.id === "walk" ? (
+        (modal.id === "cheers" ? (
+          <TargetSheet />
+        ) : modal.id === "trainer" ? (
+          <TrainerSheet />
+        ) : modal.id === "walk" ? (
           <WalkDialog />
+        ) : modal.id === "activity-summary" ? (
+          <SavedActivity />
         ) : modal.id === "coach" ? (
           <Coach />
         ) : [
@@ -553,7 +600,15 @@ function Studio({ account, status, exit }) {
           <ProfileDialog />
         ))}
       {toast && (
-        <div className="toast" role="status">
+        <div
+          className={
+            "toast" +
+            (typeof toast === "string" && toast.startsWith("🏆")
+              ? " award-toast"
+              : "")
+          }
+          role="status"
+        >
           {toast}
         </div>
       )}
@@ -602,7 +657,7 @@ function Home() {
             {today && <span className="wave">👋</span>}
           </h1>
           <p>
-            {today ? "Let’s stay consistent today!" : "Your daily overview"}
+            {today ? dailyTargets(s, date).headline : "Your daily overview"}
           </p>
         </div>
         <DatePicker />

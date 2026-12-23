@@ -10,7 +10,7 @@ export const allWorkouts = (s) => [
 export function reviewActivities(
   s,
   data,
-  { device, from, to, includeWorkouts, replace },
+  { device, from, to, includeWorkouts, replace, fatDevice, replaceFat },
 ) {
   const inRange = (day) => day >= from && day <= to;
   const steps = [],
@@ -26,6 +26,16 @@ export function reviewActivities(
       continue;
     }
     steps.push([day, { steps: value }]);
+  }
+  const bodyFat = [];
+  let keptFat = 0;
+  for (const [day, fat] of data.bodyFat?.find(
+    (source) => source.name === fatDevice,
+  )?.days || []) {
+    if (!inRange(day)) continue;
+    const old = s.health[day]?.fat;
+    if (old != null && (!replaceFat || old === fat)) keptFat++;
+    else bodyFat.push([day, { fat }]);
   }
   const dates = new Map();
   const ids = new Set();
@@ -51,10 +61,11 @@ export function reviewActivities(
       workouts.push(w);
       remember(w);
     }
-  return { steps, workouts, skippedSteps, duplicates };
+  return { steps, workouts, skippedSteps, duplicates, bodyFat, keptFat };
 }
 export function saveActivities(s, proposed) {
   applyHealth(s, proposed.steps);
+  applyHealth(s, proposed.bodyFat || []);
   if (proposed.workouts.length) {
     s.importedWorkouts ??= [];
     s.importedWorkouts.push(...proposed.workouts);

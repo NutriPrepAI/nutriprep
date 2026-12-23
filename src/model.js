@@ -1,3 +1,4 @@
+import { coachPlan, programStatus } from "./program.js";
 import { preferences, adjustedPlan } from "./adaptations.js";
 import { recipes, library } from "./catalog.js";
 export const keys = ["cal", "protein", "carbs", "fat", "fibre"];
@@ -154,7 +155,16 @@ export function backup(raw) {
       (w) =>
         !w ||
         w.source !== "NutriPrep" ||
-        w.day !== "Walk" ||
+        !["Walk", "Run"].includes(w.day) ||
+        (w.kmTimes != null &&
+          (!Array.isArray(w.kmTimes) ||
+            w.kmTimes.length > 500 ||
+            w.kmTimes.some(
+              (time, i) =>
+                !Number.isFinite(time) ||
+                time <= (w.kmTimes[i - 1] || 0) ||
+                time > w.seconds + 1,
+            ))) ||
         !Number.isFinite(Date.parse(w.date)) ||
         badDay(w.localDate) ||
         !Number.isInteger(w.steps) ||
@@ -388,7 +398,29 @@ export function trainingFocus(p, day) {
   ).replace(/^(Upper|Lower) body$/, "$1");
 }
 
-export function plan(s, day) {
+export function plan(s, day, today = localDay()) {
+  const base = basePlan(s, day);
+  if (
+    !s.trainerGoal ||
+    restricted(s) ||
+    base.adjusted ||
+    base.blocked ||
+    !base.items.length
+  )
+    return base;
+  const equipment = s.trainingPrefs?.equipment;
+  const pool = movements.filter(
+    (x) => !equipment?.length || equipment.includes(x.equipment),
+  );
+  return coachPlan(
+    base,
+    programStatus(s, today),
+    pool,
+    s.trainingPrefs?.duration,
+  );
+}
+
+function basePlan(s, day) {
   const p = s.studioTraining;
   const focus = trainingFocus(p, day);
   if (!p.days.includes(day)) return { focus, items: [] };

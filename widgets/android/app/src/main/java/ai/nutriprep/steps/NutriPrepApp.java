@@ -17,7 +17,7 @@ import java.time.LocalDate;
 import org.json.JSONObject;
 
 public final class NutriPrepApp extends Activity {
-    private static final int GPS=1, CAMERA=2, PICK=3, TAKE=4, SAVE=5;
+    private static final int GPS=1, CAMERA=2, PICK=3, TAKE=4, SAVE=5, RECORD=6;
     private WebView web;
     private GeolocationPermissions.Callback gps;
     private String gpsOrigin;
@@ -49,6 +49,7 @@ public final class NutriPrepApp extends Activity {
         root.addView(web,ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.MATCH_PARENT);
         setContentView(root);
         WebSettings settings = web.getSettings();
+        settings.setUserAgentString(settings.getUserAgentString()+" NutriPrep/1.3 (+https://nutriprepai.github.io/nutriprep/)");
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
         settings.setGeolocationEnabled(true);
@@ -58,6 +59,7 @@ public final class NutriPrepApp extends Activity {
         web.setWebViewClient(new AppAssets(getAssets(), () ->
             startActivity(new Intent(this, MainActivity.class))));
         web.setWebChromeClient(new Chrome());
+        web.addJavascriptInterface(new Steps(), "NutriPrepSteps");
         web.addJavascriptInterface(new Exports(), "NutriPrepFiles");
         web.loadUrl(AppAssets.APP + (getIntent().getBooleanExtra("reviewSteps",false) ? reading() : ""));
     }
@@ -73,6 +75,7 @@ public final class NutriPrepApp extends Activity {
     @Override protected void onPause() { web.onPause(); super.onPause(); }
     @Override protected void onResume() { super.onResume(); web.onResume(); }
     @Override protected void onDestroy() {
+        stopRecording();
         finishPicker(null);
         CaptureProvider.clear(this);
         ((ViewGroup)web.getParent()).removeView(web);
@@ -168,6 +171,44 @@ public final class NutriPrepApp extends Activity {
             gps.invoke(gpsOrigin,located(),false);
             gps = null;
         } else if (request == CAMERA) cameraReady();
+        else if (request == RECORD) startRecording();
+    }
+    private void startRecording() {
+        if (!RecordingService.starting()) return;
+        if (!granted(Manifest.permission.ACCESS_FINE_LOCATION) ||
+                !getSystemService(android.app.NotificationManager.class).areNotificationsEnabled() ||
+                isFinishing() || isDestroyed()) {
+            RecordingService.halt(true);
+            return;
+        }
+        try { startForegroundService(new Intent(this,RecordingService.class)); }
+        catch (RuntimeException e) { RecordingService.halt(true); }
+    }
+    private void stopRecording() {
+        RecordingService.halt(false);
+        stopService(new Intent(this,RecordingService.class));
+    }
+    private final class Steps {
+        @JavascriptInterface public int count() {
+            return StepService.running ? StepWidget.count(NutriPrepApp.this) : -1;
+        }
+        @JavascriptInterface public void begin() {
+            RecordingService.begin();
+            runOnUiThread(() -> {
+                java.util.List<String> need = new java.util.ArrayList<>();
+                if (Build.VERSION.SDK_INT >= 29 && !granted(Manifest.permission.ACTIVITY_RECOGNITION))
+                    need.add(Manifest.permission.ACTIVITY_RECOGNITION);
+                if (Build.VERSION.SDK_INT >= 33 && !granted(Manifest.permission.POST_NOTIFICATIONS))
+                    need.add(Manifest.permission.POST_NOTIFICATIONS);
+                if (!need.isEmpty()) requestPermissions(need.toArray(new String[0]), RECORD);
+                else startRecording();
+            });
+        }
+        @JavascriptInterface public String read() { return RecordingService.read(); }
+        @JavascriptInterface public String stop() {
+            stopRecording();
+            return RecordingService.read();
+        }
     }
     // Only a user-selected document can be written. No native read API or filesystem path.
     private final class Exports {

@@ -28,6 +28,12 @@ In **Food → Diary → Previous meals**, choose a logged day, select individual
 
 **Log as** keeps each meal's original category by default. Opening **Previous meals** from a specific meal's plus button selects that category instead. The picker previews calories and protein, flags matching meals and clears the selection when you switch dates. Saving appends independent entries, so editing a copy leaves its original intact. A copied supplement's nutrition does not mark the supplement as taken.
 
+## Daily goals and Auto Trainer
+
+On Home, tap **Goals** or open `?view=cheers`. Edit the four daily targets, preview a celebration or explore the notification messages. Actual celebrations compare today's logged values before and after a change. The preview never edits a record. **Daily cheer settings** opens Reminders. Opt in while signed in on the installed web app. The existing Supabase scheduler handles a daily reminder at the selected time using the device timezone at setup. Update after travel. The service worker rotates generic messages without putting health details in the notification. **Pause daily cheers** disables this schedule across registered devices. Other reminders retain their previous schedules.
+
+Open **Workout → My Plan → Auto Trainer** or `?view=trainer`. Select a focus and 1, 3, 6, 9 or 12 calendar months. Preview the training days before saving. The program uses the current split, equipment, available minutes, completed gym days, logged sets and recent check-in. It starts with a foundation phase, builds when sessions are logged, eases every fourth week and reduces volume in the final phase. Health adjustments take priority. Existing custom exercises and explicit targets are preserved. The trainer suggests reps and rest intervals without increasing the weight automatically. Starting or stopping a goal leaves the workout history and active session intact.
+
 ## Workout plans
 
 Open **Workout → Change Plan**, **My Training Plan → Edit split** or **Profile → Change Plan**. Select **Muscle pairs** to rotate Back & Biceps, Chest & Triceps and Legs & Core across the selected training days. Each day has its own menu. **Custom** also offers these three pairings alongside single muscles and other routines. Changes apply after **Save plan** and leave any in-progress session intact. The local preview can open [the editor](http://localhost:3000/?view=plan) or [the muscle pairs preset](http://localhost:3000/?view=pairs).
@@ -38,9 +44,11 @@ Selections are stored in the existing profile record and included in user-export
 
 ## Exercise videos
 
-Open **Workout → Exercises** or visit [the local library](http://localhost:3000/?view=exercises). Search by name or filter by muscle and equipment. Select an exercise in your plan or **Watch demo** in a session to review technique without losing your place. The guide offers speed and loop controls, form cues, previous sets and photos where available.
+Open **Workout → Exercises** or visit [the local library](http://localhost:3000/?view=exercises). Search across names, muscles and equipment. Combine terms such as `cable overhead triceps` or use the filters. Select an exercise in your plan or **Watch demo** in a session to review technique without losing your place. The guide offers speed and loop controls, form cues, previous sets and photos where available.
 
 Each built-in movement maps to a local clip in `src/exerciseDemos.js`. Custom exercises without a match retain their instructions and history. Posters and written instructions are available after the app shell caches successfully. Videos load on demand and may require a connection. The player respects reduced-motion preferences. Static hosts should serve MP4 as `video/mp4` and support byte ranges.
+
+The library has 70 exercises and 68 distinct video clips. To take one to the gym, choose **Save video offline** in the guide. **Offline videos** appears in the library and on the sign-in screen. Anyone using the same browser profile can see the saved public videos. Set history, profile data and personal limits stay outside this viewer. Choose **Remove offline video** in the guide to free space. Clearing browser data or storage pressure can remove downloads.
 
 [Exercise video credits and licenses](assets/videos/CREDITS.md) include the original recordings and the terms for their adapted clips and posters.
 
@@ -65,19 +73,27 @@ The browser suite starts a temporary server on port 4315. It uses Chromium with 
 - The sample is stored separately in this browser. Signing in never imports its entries. It is intended for practice on a private device. Cloud saves require a connection.
 - Profile → Account & Backup exports an unencrypted JSON file. Store it privately. Restore validates a NutriPrep backup, asks before replacing the current profile, and downloads the previous data first. Encrypted V14.1 exports must be unlocked with the original app.
 - Progress → Import accepts a JSON array or simple CSV with the columns in `health-import-example.csv`. Health imports update only the supplied fields on the specified dates. Body water is a percentage, independent of logged drinks.
-- Push scheduling uses the existing Sydney timezone and Supabase reminder tables. On iPhone, install the web app and grant notification permission. Calendar exports are also available. Voice dictation depends on browser speech support.
+- Standard reminders use the existing Sydney timezone and Supabase reminder tables. Daily cheers use the selected device timezone. On iPhone, install the web app and grant notification permission. Calendar exports are also available. Voice dictation depends on browser speech support.
 
-## Steps and walks
+## Steps, walks and runs
 
-Today’s step count and goal appear on Home. Choose **Start Walk** or open `?view=walk`. Use **Profile → GPS permission** or **Outdoor → Allow GPS** for an optional one-time permission check. Outdoor tracking uses GPS for distance and pace once granted. You can start without GPS. Indoor mode requests motion alone. A live timer works even if sensors are unavailable. Keep the web app visible and the phone awake. The browser may deny motion, location or screen wake lock. Switching apps or locking the phone pauses the walk. A summary is kept in this tab for recovery, with no route or raw sensor history.
+Choose **Home → Walk / Run** or open `?view=walk`. Select a walk or run and indoor or outdoor tracking. **Allow GPS** checks access before recording. Outdoors, reliable fixes draw a live route and measure distance, recent pace and average pace. Pausing or losing GPS for over a minute starts a new line. Indoor and no-GPS activities use motion and a timer. Enter treadmill distance at the finish.
 
-Choose **Finish walk**, correct the readings, and decide whether to add the steps to the starting day. Saving writes a walk summary to Workout → History. Adding steps updates the daily total and Progress. If a phone or watch already logged those steps, leave the addition unchecked. For home-screen widget instructions, see [NutriPrep Steps](widgets/README.md).
+Keep the phone awake with the web app visible. NutriPrep requests a screen wake lock where supported. Locking or switching away pauses the browser session. Reopening the same tab can recover a paused summary, without coordinates. **Home → Background steps** explains Apple Health imports. For a locked-screen recording on iPhone, use a compatible workout app and import the summary afterwards.
+
+The route-only display uses Leaflet locally. **Streets** optionally requests map images from OpenStreetMap, which receives your IP and the map areas viewed. Street tiles are never prefetched for offline use. Without connectivity the route line still works.
+
+Finish to review totals and kilometre splits. Correct steps or distance before saving. Leave step addition unchecked if your phone or watch already counted them. Saving syncs totals and splits to the signed-in account. Coordinates are discarded by default. **Keep route on this device** stores a private copy in local browser storage outside account sync and JSON backups. Open **Workout → History → View summary** to see it again or remove just the route. Use a private device. Clearing browser storage removes local routes.
+
+See [phone setup](widgets/README.md) for Android background recording and widgets.
 
 ## Apple Health
 
 Open **Progress → Apple Health**, **Profile → Apple Health** or **Workout → History → Import**. Review before saving. Workouts starting within one minute of an existing one on the same day are skipped. Older imports from retired services remain visible under **Imported** and survive backup and restore.
 
 - **Apple Health** reads an iPhone Health export (ZIP with `export.xml` or the XML file itself) locally in a web worker. It supports files and expanded XML up to 2 GiB. Step records are grouped by their recorded local start date and device source. Select one source to avoid adding Watch and phone counts. The totals can differ from Apple’s merged daily steps. Existing step totals are protected by default. Only confirmed daily counts and workout summaries enter the profile. This is a manual import.
+
+For a RENPHO scale, enable Body Fat Percentage sharing from RENPHO Health to Apple Health and check that readings appear in Health before exporting. Select the **Body fat source** in the review, confirm the percentages, then import. The last reading per local day for that source is used. Existing values are preserved by default. **Progress → Metric → Body fat** shows the trend. This uses the Apple Health export and requires no RENPHO credentials.
 
 ## Gemini
 

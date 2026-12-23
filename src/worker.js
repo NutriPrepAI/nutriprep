@@ -49,14 +49,21 @@ self.addEventListener("push", (event) => {
     data = {};
   }
 
-  const title = data.title || "NutriPrep";
+  const title = data?.title || "NutriPrep";
+  const cheer = title === "NutriPrep · Daily cheer";
+  const messages = /*daily-rotation*/ [];
+  const today = new Date();
+  const day =
+    Date.UTC(today.getFullYear(), today.getMonth(), today.getDate()) / 86400000;
 
   const options = {
-    body: data.body || "You have a new reminder.",
-    tag: data.tag || "nutriprep-reminder",
+    body: cheer
+      ? messages[day % messages.length]
+      : data?.body || "You have a new reminder.",
+    tag: data?.tag || "nutriprep-reminder",
     renotify: true,
     data: {
-      url: self.registration.scope,
+      cheer,
     },
   };
 
@@ -67,6 +74,7 @@ self.addEventListener("notificationclick", (event) => {
   event.notification.close();
 
   const url = self.registration.scope;
+  const cheer = event.notification.data?.cheer;
 
   event.waitUntil(
     clients
@@ -77,11 +85,12 @@ self.addEventListener("notificationclick", (event) => {
       .then(async (windows) => {
         for (const client of windows) {
           if (client.url.startsWith(url)) {
+            if (cheer) client.postMessage({ type: "daily-cheer" });
             return client.focus();
           }
         }
 
-        return clients.openWindow(url);
+        return clients.openWindow(cheer ? url + "?view=cheers" : url);
       }),
   );
 });

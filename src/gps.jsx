@@ -88,8 +88,8 @@ export function GpsAccess({ gps }) {
             : state === "unavailable"
               ? "Open NutriPrep in a secure browser or the mobile app to use location."
               : enabled
-                ? "Outdoor walks can use GPS. Indoor walks keep it off."
-                : "Use location for distance and pace. Your route stays private.")}
+                ? "GPS is ready for outdoor walks and runs."
+                : "Use location for distance and pace. The street layer is optional.")}
       </small>
       {state !== "unavailable" && (
         <Button

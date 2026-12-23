@@ -49,7 +49,7 @@ export async function verifyWalk(browser, address) {
     await p.getByText("Add a Home Screen widget").click();
     await p.getByText(/In the signed companion/).waitFor();
     await click("Close");
-    await click("Start Walk");
+    await click("Walk / Run");
     assert.deepEqual(await p.evaluate(() => probes), {
       motion: 0,
       started: 0,
@@ -113,7 +113,7 @@ export async function verifyWalk(browser, address) {
     assert.equal(s.studioWalks[0].steps, 4);
     assert.ok(!JSON.stringify(s.studioWalks).includes("longitude"));
     await p.evaluate(() => (window.deny = true));
-    await click("Start Walk");
+    await click("Walk / Run");
     await click("Indoor");
     await click("Start counting");
     await p.getByText(/Motion · Denied/).waitFor();

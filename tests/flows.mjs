@@ -1,3 +1,4 @@
+import { verifyRoutes } from "./routes.mjs";
 import { verifyPreviousMeals } from "./previousMeals.mjs";
 import { verifyInstall } from "./install.mjs";
 import { verifyWalk } from "./walk.mjs";
@@ -25,6 +26,7 @@ try {
   browser = await chromium.launch({ executablePath });
   await verifyPreviousMeals(browser, address);
   await verifyWalk(browser, address);
+  await verifyRoutes(browser, address);
   await verifyInstall(browser, address);
   const errors = [];
   let p = await browser.newPage({ viewport: { width: 390, height: 844 } });
@@ -149,7 +151,7 @@ try {
   await nav("Workout");
   const beforeDemos = await record();
   await click("Exercises");
-  assert.equal(await p.locator(".exercise-tile").count(), 45);
+  assert.equal(await p.locator(".exercise-tile").count(), 70);
   await p.getByRole("combobox", { name: "Equipment" }).selectOption("Bands");
   await p.getByRole("combobox", { name: "Muscle group" }).selectOption("Back");
   assert.equal(await p.locator(".exercise-tile").count(), 1);
@@ -290,13 +292,47 @@ try {
     }
   }
   console.log("PASS all five tabs at seven viewport sizes");
+  await nav("Workout");
+  await click("Exercises");
+  await field("Find an exercise").fill("triceps cable overhead");
+  assert.equal(await p.locator(".exercise-tile").count(), 1);
+  await p.locator(".exercise-tile").click();
+  await click("Save video offline");
+  await text("Remove offline video");
+  await click("Close");
+  await nav("Home");
   await p.evaluate(() => navigator.serviceWorker.ready.then(() => true));
   await p.context().setOffline(true);
   await p.reload();
   await p.locator(".welcome").waitFor();
   console.log("PASS offline shell and sample data");
+  await p.evaluate(() => sessionStorage.setItem("np:auth", "yes"));
+  await p.reload();
+  await click("Offline videos");
+  await modal()
+    .getByText("Overhead cable triceps extension", { exact: true })
+    .click();
+  await playing();
+  assert.equal(await modal().getByText("My sets").count(), 0);
+  await click("Close");
+  await click("Close");
+  await click("Explore sample profile");
   await nav("Workout");
   await click("Exercises");
+  await click("Offline videos");
+  assert.equal(await p.locator(".exercise-tile").count(), 1);
+  await p
+    .getByText("Overhead cable triceps extension", { exact: true })
+    .click();
+  await playing();
+  assert.ok(await player().evaluate((v) => v.src.startsWith("blob:")));
+  await click("Remove offline video");
+  await text("Save video offline");
+  await click("Close");
+  await click("Clear filters");
+  console.log(
+    "PASS search, save, play offline after reload, and remove offline video",
+  );
   await p.getByText("Push-up", { exact: true }).click();
   await modal()
     .getByText(/Video unavailable/)
@@ -418,7 +454,7 @@ try {
   await click("Exercises");
   assert.equal(await p.locator(".exercise-tile").count(), 3);
   await click("All demos");
-  assert.equal(await p.locator(".exercise-tile").count(), 45);
+  assert.equal(await p.locator(".exercise-tile").count(), 70);
   await click("My Plan");
   await p.locator(".adjust-link").click();
   await click("Shoulder injury");
@@ -523,7 +559,7 @@ try {
   );
   await p.goto(address + "?view=connections");
   const xml =
-    '<?xml version="1.0"?><HealthData><Record type="HKQuantityTypeIdentifierStepCount" sourceName="Watch" startDate="2020-03-01 10:30:00 +1100" value="1620"/><Record type="HKQuantityTypeIdentifierStepCount" sourceName="Phone" startDate="2020-03-01 10:30:00 +1100" value="720"/><Workout workoutActivityType="HKWorkoutActivityTypeRunning" startDate="2020-03-01 09:00:00 +1100" duration="20" durationUnit="min" totalDistance="3" totalDistanceUnit="km"/></HealthData>';
+    '<?xml version="1.0"?><HealthData><Record type="HKQuantityTypeIdentifierBodyFatPercentage" sourceName="RENPHO Health" startDate="2020-03-01 07:00:00 +1100" unit="%" value="0.213"/><Record type="HKQuantityTypeIdentifierStepCount" sourceName="Watch" startDate="2020-03-01 10:30:00 +1100" value="1620"/><Record type="HKQuantityTypeIdentifierStepCount" sourceName="Phone" startDate="2020-03-01 10:30:00 +1100" value="720"/><Workout workoutActivityType="HKWorkoutActivityTypeRunning" startDate="2020-03-01 09:00:00 +1100" duration="20" durationUnit="min" totalDistance="3" totalDistanceUnit="km"/></HealthData>';
   const { zipSync, strToU8 } = await import("fflate");
   const appleFile = {
     name: "export.zip",
@@ -539,15 +575,23 @@ try {
   assert.equal(await stepSource().inputValue(), "");
   await stepSource().selectOption("Watch");
   await text("1,620 steps");
+  const bodyFat = () =>
+    modal().getByRole("combobox", { name: "Body fat source" });
+  assert.equal(await bodyFat().inputValue(), "");
+  await bodyFat().selectOption("RENPHO Health");
+  await text("21.3% body fat");
   assert.equal((await record()).steps["2020-03-01"], undefined);
   assert.ok(await modal().evaluate((d) => d.scrollWidth <= d.clientWidth));
   await click("Import selected");
   const imported = await record();
   assert.equal(imported.steps["2020-03-01"], 1620);
+  assert.equal(imported.health["2020-03-01"].fat, 21.3);
   assert.equal(imported.importedWorkouts[0].minutes, 20);
   await p.getByText("Apple Health", { exact: true }).first().click();
   await field("Apple Health export").setInputFiles(appleFile);
   await stepSource().selectOption("Phone");
+  await bodyFat().selectOption("RENPHO Health");
+  await text("0 new body fat readings · 1 kept");
   await modal()
     .getByText(/matching workout/)
     .waitFor();
@@ -565,7 +609,7 @@ try {
   assert.doesNotMatch(await p.locator("body").innerText(), /Strava/i);
   await click("Close");
   await p.goto(address + "?view=strava");
-  await text("Start Walk");
+  await text("Walk / Run");
   assert.equal(await modal().count(), 0);
   await nav("Profile");
   assert.doesNotMatch(await p.locator("body").innerText(), /Strava/i);
