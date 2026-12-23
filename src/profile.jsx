@@ -61,9 +61,10 @@ import { allWorkouts } from "./activityImports";
 import { parseHealth, health, applyHealth } from "./health";
 import { client } from "./cloud";
 import { Barcode } from "./food";
-const openSteps = () => location.assign("nutriprep://steps");
+import { openSteps } from "./phone";
 const titles = {
   connections: "Apple Health",
+  "steps-help": "Background steps",
   gps: "GPS permission",
   goals: "My Goals",
   adapt: "Injuries & health",
@@ -103,7 +104,7 @@ export function Profile() {
     [Pill, "supps", "Daily intake and nutrition", "purple"],
     [Bell, "reminders", "Routine and notifications", "gold"],
     [HeartPulse, "checkin", "Sleep, stress & readiness", "green"],
-    [LocateFixed, "gps", "Location for outdoor walks", "blue"],
+    [LocateFixed, "gps", "Outdoor walks and runs", "blue"],
     [HeartPulse, "connections", "Steps and workouts", "cyan"],
     [Database, "account", "Login, recovery and data", "blue"],
   ];
@@ -580,7 +581,7 @@ function Steps() {
       </div>
       {date === localDay() && !tracker.walk && !reading && (
         <Button icon={Footprints} onClick={() => open({ id: "walk" })}>
-          Start Walk
+          Walk / Run
         </Button>
       )}
       {reading && (
@@ -938,6 +939,7 @@ function Reminders() {
 export function ProfileDialog() {
   const {
       modal: { id, reading },
+      setDate,
       gps,
       open,
       s,
@@ -978,6 +980,57 @@ export function ProfileDialog() {
     }
   }
   const contents = {
+    "steps-help": (
+      <div className="stack">
+        <p>
+          Web apps pause motion tracking when the screen locks or you switch
+          apps. Use your phone’s daily counter to include those steps.
+        </p>
+        <h3>iPhone · Apple Health</h3>
+        <p>
+          Carry your iPhone with Fitness Tracking enabled. In Health, open Steps
+          to check today’s count. Enter that total here or import your Health
+          export.
+        </p>
+        <p>
+          For a walk or run under lock, start an outdoor workout in Fitness on
+          supported iPhones or Workout on Apple Watch. Import the workout
+          summary from Apple Health afterwards.
+        </p>
+        <Button
+          className="primary"
+          icon={Footprints}
+          onClick={() => {
+            setDate(localDay());
+            open({ id: "steps" });
+          }}
+        >
+          Enter today’s steps
+        </Button>
+        <Button icon={HeartPulse} onClick={() => open({ id: "connections" })}>
+          Import Apple Health
+        </Button>
+        <small>
+          Use one daily total to avoid counting the same steps twice.
+        </small>
+        <h3>Android · NutriPrep app</h3>
+        <p>
+          In the Android app, tap Background steps, then Start counting. Allow
+          physical activity and notifications. The phone’s step sensor works
+          while the screen is locked. For a route, allow GPS and choose Track
+          with screen locked before starting an outdoor walk or run.
+        </p>
+        {window.NP_APK_SIZE > 0 && (
+          <a
+            className="btn"
+            href="./NutriPrep-Android.apk"
+            download="NutriPrep-Android.apk"
+          >
+            Download Android app
+          </a>
+        )}
+      </div>
+    ),
     connections: <Connections />,
     gps: <GpsAccess gps={gps} />,
     goals: <Goals />,

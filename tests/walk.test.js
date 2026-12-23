@@ -4,6 +4,8 @@ import { normalise, backup } from "../src/model.js";
 import {
   pedometer,
   walkingDistance,
+  routeTracker,
+  paceSplits,
   saveWalk,
   widgetReading,
   clock,
@@ -94,4 +96,68 @@ test("Native widgets can only propose valid readings from today", () => {
     "#np-steps=-5&day=" + today,
   ])
     assert.ok(widgetReading(hash, today).error);
+});
+
+test("Running accepts a faster pace than walking, resets stale pace and never bridges gaps", () => {
+  const point = (m, t) => ({
+    timestamp: t * 1000,
+    coords: { latitude: m / 111194.9266, longitude: 15, accuracy: 3 },
+  });
+  const walk = walkingDistance();
+  walk(point(0, 0));
+  assert.equal(walk(point(60, 10)), null);
+  const w = { kind: "Run", metres: 0 };
+  const track = routeTracker(w);
+  track.fix(point(0, 0), 0);
+  track.fix(point(60, 10), 10);
+  assert.equal(track.pace(10000), "02:47");
+  assert.equal(track.pace(26000), "—");
+  track.fix(point(600, 90), 90);
+  assert.equal(w.route.length, 2);
+  assert.equal(Math.round(w.metres), 60);
+  routeTracker(w).fix(point(900, 100), 95);
+  assert.equal(w.route.length, 3);
+  assert.equal(Math.round(w.metres), 60);
+});
+
+test("Kilometre splits interpolate active time, round trip in backups and omit GPS", () => {
+  const w = {
+    kind: "Run",
+    metres: 0,
+    localDate: "2026-06-03",
+    date: "2026-06-03T12:00:00Z",
+    steps: 3100,
+    seconds: 525,
+  };
+  const track = routeTracker(w);
+  for (let i = 0; i <= 35; i++)
+    track.fix(
+      {
+        coords: {
+          latitude: 0,
+          longitude: 78.123456 + (i * 60) / 111194.9266,
+          accuracy: 3,
+        },
+        timestamp: i * 15000,
+      },
+      i * 15,
+    );
+  const rows = paceSplits(525, 2100, w.kmTimes);
+  assert.deepEqual(
+    rows.map((r) => [r.km, Math.round(r.seconds)]),
+    [
+      [1, 250],
+      [1, 250],
+      [0.1, 25],
+    ],
+  );
+  assert.deepEqual(paceSplits(525, 2100, [251, 201]), []);
+  const s = normalise({});
+  saveWalk(s, w, false);
+  const backupText = JSON.stringify(s);
+  assert.doesNotMatch(backupText, /78\.123456|route|coords|latitude|longitude/);
+  assert.equal(s.studioWalks[0].day, "Run");
+  assert.deepEqual(backup(backupText), s);
+  s.studioWalks[0].kmTimes = [250, 220];
+  assert.throws(() => backup(JSON.stringify(s)));
 });

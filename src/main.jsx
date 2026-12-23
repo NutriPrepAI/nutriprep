@@ -54,12 +54,14 @@ import {
   exportData,
 } from "./ui";
 import { Food, FoodDialog, MealRows } from "./food";
+import { OfflineLibrary } from "./exerciseGuide";
 import { Workout, WorkoutDialog, WorkoutHero } from "./workout";
 import { Profile, Progress, ProfileDialog } from "./profile";
 import { InstallProvider, InstallLink } from "./install";
 import { useGpsAccess } from "./gps";
 import { Coach } from "./coach";
-import { widgetReading } from "./walk";
+import { clock, widgetReading } from "./walk";
+import { SavedActivity } from "./routeMap";
 import { StepCard, useWalk, WalkDialog } from "./walkTracker";
 
 const nav = {
@@ -193,6 +195,7 @@ function Auth({ onSample, onLogin, initial, error }) {
               {m}
             </button>
           ))}
+          {mode === "Sign in" && <OfflineLibrary />}
           {mode === "Sign in" && <InstallLink placement="auth" />}
           {!update && (
             <Button onClick={onSample}>Explore sample profile</Button>
@@ -272,6 +275,7 @@ function App() {
     return (
       <div className="gate">
         <Brand />
+        {!navigator.onLine && <OfflineLibrary />}
       </div>
     );
   return (
@@ -493,6 +497,19 @@ function Studio({ account, status, exit }) {
             )}
           </div>
         )}
+        {tracker.walk && tab !== "Home" && (
+          <button className="activity-return" onClick={() => go("Home")}>
+            <span>
+              {tracker.walk.kind || "Walk"} ·{" "}
+              {tracker.walk.running ? "Live" : "Paused"}
+            </span>
+            <span>
+              {(tracker.walk.metres / 1000).toFixed(2)} km ·{" "}
+              {clock(tracker.walk.seconds)}
+            </span>
+            <ChevronRight />
+          </button>
+        )}
         {tab === "Home" ? (
           <Home />
         ) : tab === "Food" ? (
@@ -525,6 +542,8 @@ function Studio({ account, status, exit }) {
       {modal &&
         (modal.id === "walk" ? (
           <WalkDialog />
+        ) : modal.id === "activity-summary" ? (
+          <SavedActivity />
         ) : modal.id === "coach" ? (
           <Coach />
         ) : [

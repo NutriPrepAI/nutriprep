@@ -12,7 +12,21 @@ import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 
 const result = await build({
-  entryPoints: { app: "src/main.jsx", importWorker: "src/importWorker.js" },
+  entryPoints: {
+    app: "src/main.jsx",
+    importWorker: "src/importWorker.js",
+    maps: "node_modules/leaflet/dist/leaflet.css",
+  },
+  loader: { ".png": "dataurl" },
+  banner: {
+    css:
+      "/*! " +
+      readFileSync("node_modules/leaflet/LICENSE", "utf8").replaceAll(
+        "\r",
+        "",
+      ) +
+      " */",
+  },
   outdir: "dist",
   bundle: true,
   format: "esm",
@@ -89,7 +103,7 @@ if (process.argv.includes("--release") || process.argv.includes("--mobile")) {
           )
           .replace(
             "<head>",
-            `<head><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; connect-src 'self' https://ufugramwiamgoupgnqbn.supabase.co https://world.openfoodfacts.org; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">`,
+            `<head><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; img-src 'self' data: blob: https://tile.openstreetmap.org; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; connect-src 'self' https://ufugramwiamgoupgnqbn.supabase.co https://world.openfoodfacts.org; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">`,
           );
         writeFileSync(out, html);
         writeFileSync(target + "/platform.js", 'window.NP_NATIVE="android";');

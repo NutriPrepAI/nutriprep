@@ -154,7 +154,16 @@ export function backup(raw) {
       (w) =>
         !w ||
         w.source !== "NutriPrep" ||
-        w.day !== "Walk" ||
+        !["Walk", "Run"].includes(w.day) ||
+        (w.kmTimes != null &&
+          (!Array.isArray(w.kmTimes) ||
+            w.kmTimes.length > 500 ||
+            w.kmTimes.some(
+              (time, i) =>
+                !Number.isFinite(time) ||
+                time <= (w.kmTimes[i - 1] || 0) ||
+                time > w.seconds + 1,
+            ))) ||
         !Number.isFinite(Date.parse(w.date)) ||
         badDay(w.localDate) ||
         !Number.isInteger(w.steps) ||

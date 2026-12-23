@@ -33,7 +33,7 @@ final class AppAssets extends WebViewClient {
         String host = uri.getHost();
         if (!HOST.equals(host)) {
             if (!request.isForMainFrame() && "https".equals(uri.getScheme()) &&
-                ("ufugramwiamgoupgnqbn.supabase.co".equals(host) || "world.openfoodfacts.org".equals(host))) return null;
+                ("ufugramwiamgoupgnqbn.supabase.co".equals(host) || "world.openfoodfacts.org".equals(host) || "tile.openstreetmap.org".equals(host))) return null;
             return error(403,"Forbidden");
         }
         String path = uri.getPath();

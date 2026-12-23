@@ -45,10 +45,11 @@ function metres(a, b) {
       Math.sin(radians(b.longitude - a.longitude) / 2) ** 2;
   return 12742000 * Math.asin(Math.sqrt(Math.min(1, h)));
 }
-// Keep a single anchor in memory. Ignore jitter, stale fixes, and jumps
-// faster than a plausible walk. A resumed leg always gets a new anchor.
-export function walkingDistance() {
+// Draw only the fixes used for distance. Pauses and GPS gaps start a new
+// line, so the map never invents a straight trip between disconnected legs.
+export function walkingDistance({ run = false, onPoint } = {}) {
   let anchor;
+  let last = -Infinity;
   return ({ coords, timestamp }) => {
     const { latitude, longitude, accuracy } = coords;
     if (
@@ -59,19 +60,90 @@ export function walkingDistance() {
       accuracy > 25
     )
       return null;
+    if (timestamp <= last) return 0;
+    last = timestamp;
     const next = { latitude, longitude, accuracy, timestamp };
     const seconds = anchor && (timestamp - anchor.timestamp) / 1000;
     if (!anchor || seconds > 60) {
       anchor = next;
+      onPoint?.(next, 0);
       return 0;
     }
     if (seconds <= 0) return 0;
     const distance = metres(anchor, next);
     if (distance < Math.max(5, (anchor.accuracy + accuracy) * 0.65)) return 0;
-    if (distance / seconds > 4) return null;
+    if (distance / seconds > (run ? 10 : 4)) return null;
     anchor = next;
+    onPoint?.(next, distance);
     return distance;
   };
+}
+
+// Active time is independent of GPS timestamps. Use it to interpolate
+// kilometre crossings, excluding paused time without losing partial splits.
+export function routeTracker(walk) {
+  let samples = [],
+    elapsed = 0;
+  const distance = walkingDistance({
+    run: walk.kind === "Run",
+    onPoint({ latitude, longitude, timestamp }, delta) {
+      const route = walk.route || [];
+      const point = [latitude, longitude];
+      if (!delta) {
+        samples = [];
+        walk.route = [...route, [point]];
+      } else {
+        const line = route.at(-1);
+        walk.route = [...route.slice(0, -1), [...line, point]];
+        const nextKm = (Math.floor(walk.metres / 1000) + 1) * 1000;
+        if (walk.metres + delta >= nextKm) {
+          const before = samples.at(-1).elapsed;
+          const crossing =
+            before + (elapsed - before) * ((nextKm - walk.metres) / delta);
+          walk.kmTimes = [...(walk.kmTimes || []), crossing];
+        }
+        walk.metres += delta;
+      }
+      samples.push({ metres: walk.metres, timestamp, elapsed });
+      while (samples.length > 1 && timestamp - samples[0].timestamp > 30000)
+        samples.shift();
+    },
+  });
+  return {
+    fix(position, activeSeconds) {
+      elapsed = activeSeconds;
+      return distance(position);
+    },
+    pace(now) {
+      const first = samples[0],
+        latest = samples.at(-1);
+      if (!latest || now - latest.timestamp > 15000) return "—";
+      return walkPace(
+        (latest.timestamp - first.timestamp) / 1000,
+        (latest.metres - first.metres) / 1000,
+      );
+    },
+  };
+}
+
+export function paceSplits(seconds, metres, kmTimes) {
+  if (
+    !Array.isArray(kmTimes) ||
+    !kmTimes.length ||
+    kmTimes.length !== Math.floor(metres / 1000)
+  )
+    return [];
+  const rows = [];
+  let start = 0;
+  for (const end of kmTimes) {
+    if (!Number.isFinite(end) || end <= start || end > seconds + 1) return [];
+    rows.push({ km: 1, seconds: end - start });
+    start = end;
+  }
+  const remainder = metres % 1000;
+  if (remainder >= 10 && seconds > start)
+    rows.push({ km: remainder / 1000, seconds: seconds - start });
+  return rows;
 }
 
 export function clock(seconds) {
@@ -108,13 +180,16 @@ export function saveWalk(s, walk, addSteps) {
     throw Error("Check the walk totals before saving.");
   s.studioWalks.push({
     source: "NutriPrep",
-    day: "Walk",
+    day: walk.kind === "Run" ? "Run" : "Walk",
     date,
     localDate,
     seconds,
     minutes: Math.max(1, Math.round(seconds / 60)),
     steps,
     distanceKm: Math.round(metres) / 1000,
+    ...(paceSplits(seconds, Math.round(metres), walk.kmTimes).length
+      ? { kmTimes: [...walk.kmTimes] }
+      : {}),
   });
   if (addSteps && steps > 0) applyHealth(s, [[localDate, { steps: total }]]);
 }

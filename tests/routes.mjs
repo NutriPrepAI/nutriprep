@@ -1,0 +1,193 @@
+import assert from "node:assert/strict";
+
+export async function verifyRoutes(browser, address) {
+  const errors = [];
+  for (const android of [false, true]) {
+    const p = await browser.newPage({
+      viewport: { width: 390, height: 844 },
+      serviceWorkers: "block",
+    });
+    try {
+      p.setDefaultTimeout(5000);
+      const click = (name) =>
+        p.getByRole("button", { name, exact: true }).first().click();
+      const nav = (name) =>
+        p.locator("nav").getByText(name, { exact: true }).click();
+      p.on("pageerror", (e) => errors.push(e.message));
+      p.on("dialog", (d) => d.accept());
+      let tiles = 0;
+      await p.route("https://tile.openstreetmap.org/**", (r) => {
+        tiles++;
+        return r.abort();
+      });
+      await p.addInitScript((android) => {
+        let now = Date.now(),
+          time = performance.now();
+        Date.now = () => now;
+        Object.defineProperty(performance, "now", { value: () => time });
+        window.advance = (n) => {
+          now += n;
+          time += n;
+        };
+        window.visible = (show) => {
+          Object.defineProperty(document, "hidden", {
+            value: !show,
+            configurable: true,
+          });
+          document.dispatchEvent(new Event("visibilitychange"));
+        };
+        Object.defineProperty(navigator, "permissions", {
+          value: { query: async () => ({ state: "granted" }) },
+        });
+        Object.defineProperty(navigator, "geolocation", {
+          value: {
+            watchPosition(fn) {
+              window.fix = fn;
+              return 1;
+            },
+            clearWatch() {
+              window.fix = null;
+            },
+          },
+        });
+        if (android) {
+          window.NP_NATIVE = "android";
+          window.frame = {
+            state: "tracking",
+            sensor: true,
+            points: [],
+            seconds: 0,
+            steps: 0,
+          };
+          window.NutriPrepSteps = {
+            count: () => 7280,
+            begin: () => {
+              window.recording = true;
+            },
+            read() {
+              const data = JSON.stringify(window.frame);
+              window.frame.points = [];
+              return data;
+            },
+            stop() {
+              window.recording = false;
+              return this.read();
+            },
+          };
+        }
+      }, android);
+      await p.goto(address);
+      if (android) await p.getByText(/7,280 steps today/).waitFor();
+      await click("Walk / Run");
+      await click("Run");
+      await p.getByText("Allowed", { exact: true }).waitFor();
+      if (android) await p.getByLabel(/Track with screen locked/).check();
+      await click("Start run");
+      if (android) {
+        await p.evaluate(() => {
+          window.visible(false);
+          window.advance(20000);
+          Object.assign(window.frame, {
+            seconds: 20,
+            steps: 41,
+            points: [
+              [0, 78.123456, 4, Date.now() - 20000, 0],
+              [0, 78.124056, 4, Date.now(), 20],
+            ],
+          });
+        });
+        assert.equal(await p.evaluate(() => window.recording), true);
+        await p.evaluate(() => window.visible(true));
+        await p.getByText("+41 this run").waitFor();
+        await p.getByLabel("Live route map").waitFor();
+        await p.evaluate(() => {
+          window.frame.state = "paused";
+        });
+        await p.getByText("Paused", { exact: true }).waitFor();
+        assert.equal(await p.evaluate(() => window.recording), false);
+        await click("Finish run");
+        assert.equal(await p.getByLabel("Distance (km)").inputValue(), "0.067");
+        assert.equal(await p.getByLabel("Run steps").inputValue(), "41");
+        continue;
+      }
+      await p.evaluate(() => {
+        for (let i = 0; i <= 44; i++) {
+          if (i) window.advance(12000);
+          window.fix({
+            coords: {
+              latitude: 0,
+              longitude: 78.123456 + i * 0.00045,
+              accuracy: 4,
+            },
+            timestamp: Date.now(),
+          });
+        }
+      });
+      await p.locator(".route-end").waitFor();
+      await click("Fit whole route");
+      assert.equal(tiles, 0);
+      assert.ok((await p.locator(".route-layer path").count()) >= 2);
+      const rendered = await p
+        .locator(".route-layer path")
+        .last()
+        .boundingBox();
+      assert.ok(rendered.width > 90, "GPS trace must be visible at map scale");
+
+      assert.ok(
+        !(await p.evaluate(() => JSON.stringify(sessionStorage))).includes(
+          "78.123456",
+        ),
+      );
+      await click("Zoom in");
+      await click("Follow my location");
+      await click("Streets");
+      await p.getByText(/Streets unavailable/).waitFor();
+      assert.ok(tiles > 0);
+      await click("Streets");
+      await nav("Food");
+      await p.locator(".activity-return").click();
+      await p.evaluate(() => {
+        window.visible(false);
+        window.visible(true);
+      });
+      await p.getByText("Paused", { exact: true }).waitFor();
+      assert.equal(await p.evaluate(() => window.fix), null);
+      await click("Finish run");
+      await p.getByText("Kilometre splits").waitFor();
+      assert.equal(await p.locator(".split-line").count(), 3);
+      assert.equal(await p.getByLabel("Distance (km)").inputValue(), "2.202");
+      const keep = p.getByLabel("Keep route on this device");
+      assert.equal(await keep.isChecked(), false);
+      await keep.check();
+      await click("Save run");
+      const raw = await p.evaluate(() =>
+        localStorage.getItem("nutriprep:studio:sample:v23"),
+      );
+      assert.equal(JSON.parse(raw).studioWalks[0].day, "Run");
+      assert.doesNotMatch(raw, /78\.123456/);
+      const routes = () =>
+        p.evaluate(
+          () =>
+            Object.keys(localStorage).filter((key) =>
+              key.startsWith("nutriprep:route:"),
+            ).length,
+        );
+      assert.equal(await routes(), 1);
+      await p.reload();
+      await nav("Workout");
+      await click("History");
+      await click("View run summary");
+      await p.locator(".route-end").waitFor();
+      await click("Remove route from device");
+      await p.getByText("No saved route on this device.").waitFor();
+      assert.equal(await routes(), 0);
+      assert.equal(await p.locator(".split-line").count(), 3);
+    } finally {
+      await p.context().close();
+    }
+  }
+  assert.deepEqual(errors, []);
+  console.log(
+    "PASS live GPS, street opt-in, fallback, pauses, native bridge simulation, splits and local-only route deletion",
+  );
+}

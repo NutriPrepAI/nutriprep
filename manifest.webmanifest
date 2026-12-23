@@ -9,7 +9,7 @@
   "theme_color": "#060e18",
   "shortcuts": [
     {
-      "name": "Start Walk",
+      "name": "Walk or run",
       "url": "./?view=walk",
       "icons": [
         {
@@ -22,6 +22,17 @@
     {
       "name": "Scan food",
       "url": "./?view=scan",
+      "icons": [
+        {
+          "src": "assets/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Exercise videos",
+      "url": "./?view=exercises",
       "icons": [
         {
           "src": "assets/icon-192.png",

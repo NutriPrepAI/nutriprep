@@ -65,9 +65,9 @@ public class MainActivity extends Activity {
         label("Steps today",18,"#BED6E3");
         value = label("—",54,"#F4FBFF");
         status = label("",16,"#61CCFF");
-        label("Counts steps from the first sensor reading after you start. A notification stays active while counting. Restart after rebooting your phone.",15,"#BED6E3");
+        label("Your phone counts daily steps even with the screen locked. GPS stays off for daily counting. A notification stays active while counting. Restart after rebooting your phone.",15,"#BED6E3");
         toggle = action("Start counting",v -> {
-            if (StepService.running) stopService(new Intent(this,StepService.class));
+            if (StepService.running) StepService.pause(this);
             else startSteps();
         });
         toggle.setBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.rgb(90,239,196)));

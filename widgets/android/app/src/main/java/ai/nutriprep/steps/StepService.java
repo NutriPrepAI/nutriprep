@@ -1,7 +1,8 @@
 package ai.nutriprep.steps;
 
 import android.app.*;
-import android.content.Intent;
+import android.content.*;
+import android.provider.Settings;
 import android.hardware.*;
 import android.os.IBinder;
 import java.time.LocalDate;
@@ -9,7 +10,12 @@ import java.time.LocalDate;
 public class StepService extends Service implements SensorEventListener {
     // The sensor reports a cumulative count since boot. Always establish a
     // fresh baseline on start so paused intervals are never counted.
-    static boolean running;
+    static volatile boolean running;
+    static void pause(Context c) {
+        StepWidget.state(c).edit().remove("baseline").putBoolean("enabled",false).apply();
+        running = false;
+        c.stopService(new Intent(c,StepService.class));
+    }
     private int baseline = -1;
     private SensorManager manager;
     private static final String CHANNEL = "counting";
@@ -17,13 +23,26 @@ public class StepService extends Service implements SensorEventListener {
     @Override public IBinder onBind(Intent intent) { return null; }
 
     @Override public int onStartCommand(Intent intent, int flags, int id) {
-        if (running) return START_NOT_STICKY;
+        SharedPreferences prefs = StepWidget.state(this);
+        if ((intent != null && "pause".equals(intent.getAction())) ||
+            (intent == null && !prefs.getBoolean("enabled",false))) {
+            pause(this);
+            return START_NOT_STICKY;
+        }
+        if (running) return START_STICKY;
+        int boot = Settings.Global.getInt(getContentResolver(), Settings.Global.BOOT_COUNT, -1);
+        if (intent == null && boot >= 0 && boot == prefs.getInt("boot",-1) &&
+                LocalDate.now().toString().equals(prefs.getString("date","")))
+            baseline = prefs.getInt("baseline",-1);
+        prefs.edit().putInt("boot",boot).putBoolean("enabled",true).apply();
         NotificationManager nm = getSystemService(NotificationManager.class);
         nm.createNotificationChannel(new NotificationChannel(CHANNEL, "Step counting",
                 NotificationManager.IMPORTANCE_LOW));
         Notification status = new Notification.Builder(this, CHANNEL)
                 .setSmallIcon(R.drawable.steps_icon).setContentTitle("NutriPrep is counting steps")
                 .setContentText("Tap to review your day or pause counting")
+                .addAction(R.drawable.steps_icon,"Pause",PendingIntent.getService(this,12,
+                        new Intent(this,StepService.class).setAction("pause"),PendingIntent.FLAG_IMMUTABLE))
                 .setContentIntent(StepWidget.open(this)).setOngoing(true).build();
         try {
             startForeground(12, status);
@@ -35,17 +54,17 @@ public class StepService extends Service implements SensorEventListener {
         }
         if (!running) stopSelf();
         StepWidget.refresh(this);
-        return START_NOT_STICKY;
+        return running ? START_STICKY : START_NOT_STICKY;
     }
 
     @Override public void onSensorChanged(SensorEvent event) {
         if (!running) return;
         int reading = (int) event.values[0];
-        int delta = baseline < 0 ? 0 : Math.max(0, reading - baseline);
+        int delta = baseline < 0 || !LocalDate.now().toString().equals(StepWidget.state(this).getString("date","")) ? 0 : Math.max(0, reading - baseline);
         baseline = reading;
         int count = Math.min(200000, StepWidget.count(this) + delta);
         StepWidget.state(this).edit().putString("date", LocalDate.now().toString())
-                .putInt("count", count).apply();
+                .putInt("baseline",reading).putInt("count", count).apply();
         StepWidget.refresh(this);
     }
 

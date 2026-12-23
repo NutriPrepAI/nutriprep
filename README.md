@@ -38,9 +38,11 @@ Selections are stored in the existing profile record and included in user-export
 
 ## Exercise videos
 
-Open **Workout → Exercises** or visit [the local library](http://localhost:3000/?view=exercises). Search by name or filter by muscle and equipment. Select an exercise in your plan or **Watch demo** in a session to review technique without losing your place. The guide offers speed and loop controls, form cues, previous sets and photos where available.
+Open **Workout → Exercises** or visit [the local library](http://localhost:3000/?view=exercises). Search across names, muscles and equipment. Combine terms such as `cable overhead triceps` or use the filters. Select an exercise in your plan or **Watch demo** in a session to review technique without losing your place. The guide offers speed and loop controls, form cues, previous sets and photos where available.
 
 Each built-in movement maps to a local clip in `src/exerciseDemos.js`. Custom exercises without a match retain their instructions and history. Posters and written instructions are available after the app shell caches successfully. Videos load on demand and may require a connection. The player respects reduced-motion preferences. Static hosts should serve MP4 as `video/mp4` and support byte ranges.
+
+The library has 70 exercises and 68 distinct video clips. To take one to the gym, choose **Save video offline** in the guide. **Offline videos** appears in the library and on the sign-in screen. Anyone using the same browser profile can see the saved public videos. Set history, profile data and personal limits stay outside this viewer. Choose **Remove offline video** in the guide to free space. Clearing browser data or storage pressure can remove downloads.
 
 [Exercise video credits and licenses](assets/videos/CREDITS.md) include the original recordings and the terms for their adapted clips and posters.
 
@@ -67,11 +69,17 @@ The browser suite starts a temporary server on port 4315. It uses Chromium with 
 - Progress → Import accepts a JSON array or simple CSV with the columns in `health-import-example.csv`. Health imports update only the supplied fields on the specified dates. Body water is a percentage, independent of logged drinks.
 - Push scheduling uses the existing Sydney timezone and Supabase reminder tables. On iPhone, install the web app and grant notification permission. Calendar exports are also available. Voice dictation depends on browser speech support.
 
-## Steps and walks
+## Steps, walks and runs
 
-Today’s step count and goal appear on Home. Choose **Start Walk** or open `?view=walk`. Use **Profile → GPS permission** or **Outdoor → Allow GPS** for an optional one-time permission check. Outdoor tracking uses GPS for distance and pace once granted. You can start without GPS. Indoor mode requests motion alone. A live timer works even if sensors are unavailable. Keep the web app visible and the phone awake. The browser may deny motion, location or screen wake lock. Switching apps or locking the phone pauses the walk. A summary is kept in this tab for recovery, with no route or raw sensor history.
+Choose **Home → Walk / Run** or open `?view=walk`. Select a walk or run and indoor or outdoor tracking. **Allow GPS** checks access before recording. Outdoors, reliable fixes draw a live route and measure distance, recent pace and average pace. Pausing or losing GPS for over a minute starts a new line. Indoor and no-GPS activities use motion and a timer. Enter treadmill distance at the finish.
 
-Choose **Finish walk**, correct the readings, and decide whether to add the steps to the starting day. Saving writes a walk summary to Workout → History. Adding steps updates the daily total and Progress. If a phone or watch already logged those steps, leave the addition unchecked. For home-screen widget instructions, see [NutriPrep Steps](widgets/README.md).
+Keep the phone awake with the web app visible. NutriPrep requests a screen wake lock where supported. Locking or switching away pauses the browser session. Reopening the same tab can recover a paused summary, without coordinates. **Home → Background steps** explains Apple Health imports. For a locked-screen recording on iPhone, use a compatible workout app and import the summary afterwards.
+
+The route-only display uses Leaflet locally. **Streets** optionally requests map images from OpenStreetMap, which receives your IP and the map areas viewed. Street tiles are never prefetched for offline use. Without connectivity the route line still works.
+
+Finish to review totals and kilometre splits. Correct steps or distance before saving. Leave step addition unchecked if your phone or watch already counted them. Saving syncs totals and splits to the signed-in account. Coordinates are discarded by default. **Keep route on this device** stores a private copy in local browser storage outside account sync and JSON backups. Open **Workout → History → View summary** to see it again or remove just the route. Use a private device. Clearing browser storage removes local routes.
+
+See [phone setup](widgets/README.md) for Android background recording and widgets.
 
 ## Apple Health
 

@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import {
   Dumbbell,
+  Download,
   Play,
   Clock3,
   Timer,
@@ -43,6 +44,8 @@ import {
   sessionDay,
   restricted,
 } from "./model";
+import { useDownloads } from "./offlineVideos";
+import { exerciseDemo } from "./exerciseDemos";
 import { DemoIcon, ExerciseGuide, exercisePoster } from "./exerciseGuide";
 import { warm } from "./catalog";
 import { allWorkouts } from "./activityImports";
@@ -164,6 +167,7 @@ export function WorkoutHero({ home, p, day, onStart }) {
 }
 function Exercises({ select }) {
   const { open, s } = useApp(),
+    [offline, onlyOffline] = useState(false),
     [all, showAll] = useState(false),
     [search, setSearch] = useState(""),
     [group, setGroup] = useState("All"),
@@ -173,11 +177,19 @@ function Exercises({ select }) {
     profile.enabled && (!all || select)
       ? tailoredPool(s, movements, profile)
       : movements;
+  const saved = useDownloads();
+  const available = (x) => saved.includes(exerciseDemo(x.name)?.clip);
+  const terms = search.trim().toLowerCase().split(/\s+/);
   const list = pool.filter(
     (x) =>
       (group === "All" || x.group === group) &&
       (gear === "All" || x.equipment === gear) &&
-      x.name.toLowerCase().includes(search.toLowerCase()),
+      (!offline || available(x)) &&
+      terms.every((term) =>
+        [x.name, x.group, x.targetMuscle, x.equipment].some((text) =>
+          text.toLowerCase().includes(term),
+        ),
+      ),
   );
   return (
     <div>
@@ -198,7 +210,7 @@ function Exercises({ select }) {
       <div className="exercise-filters">
         <Field
           label="Find an exercise"
-          placeholder="Search"
+          placeholder="Name, muscle or equipment"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           type="search"
@@ -216,6 +228,37 @@ function Exercises({ select }) {
           onChange={(e) => setGear(e.target.value)}
         />
       </div>
+      {(saved.length > 0 ||
+        offline ||
+        search ||
+        group !== "All" ||
+        gear !== "All") && (
+        <div className="library-actions">
+          {(saved.length > 0 || offline) && (
+            <button
+              type="button"
+              aria-pressed={offline}
+              onClick={() => onlyOffline(!offline)}
+            >
+              <Download /> Offline videos
+            </button>
+          )}
+          {(offline || search || group !== "All" || gear !== "All") && (
+            <button
+              type="button"
+              className="link"
+              onClick={() => {
+                onlyOffline(false);
+                setGroup("All");
+                setGear("All");
+                setSearch("");
+              }}
+            >
+              Clear filters
+            </button>
+          )}
+        </div>
+      )}
       {select ? (
         list.map((x) => (
           <Row
@@ -244,6 +287,12 @@ function Exercises({ select }) {
               >
                 <span className="exercise-frame">
                   <img src={picture(x)} loading="lazy" alt="" />
+                  {available(x) && (
+                    <Download
+                      className="downloaded"
+                      aria-label="Saved offline"
+                    />
+                  )}
                   <DemoIcon />
                 </span>
                 <b>{x.name}</b>
@@ -255,7 +304,13 @@ function Exercises({ select }) {
           </div>
         </>
       )}
-      {!list.length && <p>No matching exercises.</p>}
+      {!list.length && (
+        <p>
+          {offline
+            ? "No saved videos match these filters. Open a demo and choose Save video offline."
+            : "No matching exercises."}
+        </p>
+      )}
     </div>
   );
 }
@@ -352,6 +407,14 @@ function HistoryList() {
                   </>
                 )}
               </small>
+              {w.source === "NutriPrep" && (
+                <button
+                  className="link view-route"
+                  onClick={() => open({ id: "activity-summary", record: w })}
+                >
+                  View {w.day.toLowerCase()} summary <ChevronRight />
+                </button>
+              )}
             </div>
           );
         const sets = w.entries || setsOf(w);
