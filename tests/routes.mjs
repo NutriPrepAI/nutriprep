@@ -126,7 +126,10 @@ export async function verifyRoutes(browser, address) {
       });
       await p.locator(".route-end").waitFor();
       await click("Fit whole route");
-      assert.equal(await p.locator(".route-layer path").last().getAttribute("stroke"), "#087aff");
+      assert.equal(
+        await p.locator(".route-layer path").last().getAttribute("stroke"),
+        "#fc4c02",
+      );
       assert.equal(tiles, 0);
       assert.ok((await p.locator(".route-layer path").count()) >= 2);
       const rendered = await p
@@ -140,6 +143,17 @@ export async function verifyRoutes(browser, address) {
           "78.123456",
         ),
       );
+      await click("Open full-screen map");
+      const screen = p.getByRole("dialog", { name: "Full-screen route" });
+      await screen.locator(".route-end").waitFor();
+      assert.equal((await screen.boundingBox()).height, 844);
+      await click("Fit whole route");
+      await p.setViewportSize({ width: 1280, height: 760 });
+      await p.waitForFunction(
+        () => document.querySelector(".route-screen")?.offsetWidth === 1280,
+      );
+      await click("Exit full-screen map");
+      await p.setViewportSize({ width: 390, height: 844 });
       await click("Zoom in");
       await click("Follow my location");
       await click("Streets");
@@ -184,6 +198,10 @@ export async function verifyRoutes(browser, address) {
       await click("History");
       await click("View run summary");
       await p.locator(".route-end").waitFor();
+      await click("Open full-screen map");
+      await screen.locator(".route-end").waitFor();
+      await p.keyboard.press("Escape");
+      await screen.waitFor({ state: "hidden" });
       await click("Remove route from device");
       await p.getByText("No saved route on this device.").waitFor();
       assert.equal(await routes(), 0);

@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import {
   LocateFixed,
   Maximize,
+  Expand,
+  X,
   Map as MapIcon,
   Navigation,
   Trash2,
@@ -72,6 +74,87 @@ function projected(route) {
   );
 }
 
+function RouteViewer({ walk, setStreets }) {
+  const [expanded, setExpanded] = useState(false);
+  const dialog = useRef(null);
+  const trigger = useRef(null);
+  const km = walk.metres / 1000;
+  useEffect(() => {
+    if (!expanded) return;
+    const el = dialog.current;
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    el.showModal();
+    return () => {
+      el.close();
+      document.body.style.overflow = overflow;
+      trigger.current?.focus({ preventScroll: true });
+    };
+  }, [expanded]);
+  const map = (
+    <MapView
+      route={walk.route}
+      live={walk.running}
+      streets={walk.streets}
+      setStreets={setStreets}
+    />
+  );
+  return (
+    <>
+      <div className="route-frame">
+        {!expanded && map}
+        <button
+          ref={trigger}
+          type="button"
+          className="route-expand"
+          aria-label="Open full-screen map"
+          onClick={() => setExpanded(true)}
+        >
+          <Expand /> Full screen
+        </button>
+      </div>
+      {expanded && (
+        <dialog
+          ref={dialog}
+          className="route-screen"
+          aria-label="Full-screen route"
+          onCancel={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            setExpanded(false);
+          }}
+        >
+          <div className="route-top">
+            <strong>
+              {walk.kind || walk.day || "Route"}
+              {walk.running ? " · Live" : ""}
+            </strong>
+            <button
+              type="button"
+              aria-label="Exit full-screen map"
+              onClick={() => setExpanded(false)}
+            >
+              <X />
+            </button>
+          </div>
+          {map}
+          <div className="route-readout">
+            <div>
+              Distance (km)<b>{km.toFixed(2)}</b>
+            </div>
+            <div>
+              Time<b>{clock(walk.seconds)}</b>
+            </div>
+            <div>
+              Avg pace /km<b>{walkPace(walk.seconds, km)}</b>
+            </div>
+          </div>
+        </dialog>
+      )}
+    </>
+  );
+}
+
 function MapView({ route, live, streets, setStreets }) {
   const host = useRef(null);
   const [view, setView] = useState(null);
@@ -117,14 +200,15 @@ function MapView({ route, live, streets, setStreets }) {
         const start = pin("route-start"),
           end = pin("route-end").setZIndexOffset(1000);
         const outline = line("#ffffff", 10, 0.98),
-          path = line("#087aff", 6, 1);
+          path = line("#fc4c02", 6, 1);
         map.on("dragstart", () => setFollow("free"));
         map.on("zoomstart", (e) => {
           if (e.pinch || map.touchZoom?._zooming) setFollow("free");
         });
-        resize = new ResizeObserver(() =>
-          map.invalidateSize({ animate: false }),
-        );
+        resize = new ResizeObserver(() => {
+          map.invalidateSize({ animate: false });
+          map.fire("routeResize");
+        });
         resize.observe(host.current);
         setView({ map, L, outline, path, start, end });
       })
@@ -143,6 +227,11 @@ function MapView({ route, live, streets, setStreets }) {
     const lines = projected(route),
       first = lines[0][0],
       last = lines.at(-1).at(-1);
+    const refit = () => {
+      if (follow === "fit") fit(map, lines);
+      else if (follow === "follow") map.panTo(last, controls);
+    };
+    map.on("routeResize", refit);
     if (follow === "fit") fit(map, lines);
     else if (follow === "follow" || !map.getZoom())
       map.setView(last, 17, controls);
@@ -151,6 +240,9 @@ function MapView({ route, live, streets, setStreets }) {
     start.setOpacity(route.length === 1 && route[0].length === 1 ? 0 : 1);
     path.setLatLngs(lines);
     outline.setLatLngs(lines);
+    return () => {
+      map.off("routeResize", refit);
+    };
   }, [route, view, follow]);
   useEffect(() => {
     if (!view || !streets || failed) return;
@@ -282,12 +374,7 @@ export function RouteMap({ walk, setStreets }) {
     );
   return (
     <>
-      <MapView
-        route={walk.route}
-        live={walk.running}
-        streets={walk.streets}
-        setStreets={setStreets}
-      />
+      <RouteViewer walk={walk} setStreets={setStreets} />
       {walk.partial && (
         <small>Only the route since reopening the app is shown.</small>
       )}
