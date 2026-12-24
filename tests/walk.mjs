@@ -11,7 +11,9 @@ export async function verifyWalk(browser, address) {
     p.setDefaultTimeout(5000);
     await p.addInitScript(() => {
       let watch = 0;
-      Object.defineProperty(navigator,"permissions",{value:{query:async()=>({state:"prompt"})}});
+      Object.defineProperty(navigator, "permissions", {
+        value: { query: async () => ({ state: "prompt" }) },
+      });
       window.probes = { motion: 0, started: 0, stopped: 0 };
       window.DeviceMotionEvent = {
         requestPermission: async () => {
@@ -111,6 +113,13 @@ export async function verifyWalk(browser, address) {
     assert.equal(await p.getByLabel("Distance (km)").inputValue(), "0.011");
     await click("Save walk");
     const s = await read();
+    await click("View history");
+    await p.getByRole("heading", { name: "Run/Walk history" }).waitFor();
+    assert.equal(await p.locator("nav [aria-current]").innerText(), "Run/Walk");
+    await p.locator(".recent-activity button").first().click();
+    await p.getByText("Walk summary", { exact: true }).waitFor();
+    await click("Close");
+    await click("Back");
     assert.equal(s.steps[day], 6454);
     assert.equal(s.studioWalks[0].steps, 4);
     assert.ok(!JSON.stringify(s.studioWalks).includes("longitude"));

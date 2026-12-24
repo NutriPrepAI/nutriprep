@@ -754,7 +754,6 @@ export function ActivityPage() {
     s,
     cfg,
     tracker: { walk },
-    go,
     open,
   } = useApp();
   const today = localDay();
@@ -771,72 +770,81 @@ export function ActivityPage() {
   });
   const day = week.find((d) => d.date === selected) || week[6];
   const max = Math.max(1, cfg.stepGoal, ...week.map((d) => d.steps));
-  const recent = (s.studioWalks || []).slice(-3).reverse();
+  const [history, showHistory] = useState(false);
+  const sessions = (s.studioWalks || []).slice().reverse();
+  const recent = history ? sessions : sessions.slice(0, 3);
   return (
     <section className="activity-page" aria-label="Run and walk tracking">
       <div className="spread activity-title">
-        <h1>Run/Walk</h1>
-        <button
-          className="link inline"
-          onClick={() => go("Workout", "History")}
-        >
-          View history <ChevronRight />
+        <h1>{history ? "Run/Walk history" : "Run/Walk"}</h1>
+        <button className="link inline" onClick={() => showHistory(!history)}>
+          {history ? "Back" : "View history"} <ChevronRight />
         </button>
       </div>
-      <div className={"activity-layout" + (walk ? " tracking" : "")}>
-        <div>
-          {!walk && (
-            <div className="trail-banner">
-              <TrailArt />
-              <div>
-                <span>{formatDay(today)}</span>
-                <strong>
-                  {week[6].steps >= cfg.stepGoal
-                    ? "100%"
-                    : number(cfg.stepGoal - week[6].steps)}
-                </strong>
-                <p>
-                  {week[6].steps >= cfg.stepGoal
-                    ? "Daily goal reached"
-                    : "steps to your goal"}
-                </p>
+      <div
+        className={
+          history
+            ? "activity-history"
+            : "activity-layout" + (walk ? " tracking" : "")
+        }
+      >
+        {!history && (
+          <div>
+            {!walk && (
+              <div className="trail-banner">
+                <TrailArt />
+                <div>
+                  <span>{formatDay(today)}</span>
+                  <strong>
+                    {week[6].steps >= cfg.stepGoal
+                      ? "100%"
+                      : number(cfg.stepGoal - week[6].steps)}
+                  </strong>
+                  <p>
+                    {week[6].steps >= cfg.stepGoal
+                      ? "Daily goal reached"
+                      : "steps to your goal"}
+                  </p>
+                </div>
               </div>
-            </div>
-          )}
-          <StepCard />
-        </div>
+            )}
+            <StepCard />
+          </div>
+        )}
         <div className="activity-side">
-          <section className="card step-week">
-            <div className="spread">
-              <h2>Last 7 days</h2>
-              <small>Steps</small>
-            </div>
-            <p aria-live="polite">
-              {formatDay(day.date)} ·{" "}
-              <b>{day.recorded ? number(day.steps) : "No entry"}</b>
-            </p>
-            <div className="step-bars">
-              {week.map((d) => (
-                <button
-                  key={d.date}
-                  aria-pressed={day.date === d.date}
-                  aria-label={
-                    formatDay(d.date) +
-                    ", " +
-                    (d.recorded ? number(d.steps) + " steps" : "no entry")
-                  }
-                  onClick={() => select(d.date)}
-                >
-                  <span>
-                    <i style={{ height: (100 * d.steps) / max + "%" }} />
-                  </span>
-                  {formatDay(d.date, { weekday: "short" })}
-                </button>
-              ))}
-            </div>
-          </section>
+          {!history && (
+            <section className="card step-week">
+              <div className="spread">
+                <h2>Last 7 days</h2>
+                <small>Steps</small>
+              </div>
+              <p aria-live="polite">
+                {formatDay(day.date)} ·{" "}
+                <b>{day.recorded ? number(day.steps) : "No entry"}</b>
+              </p>
+              <div className="step-bars">
+                {week.map((d) => (
+                  <button
+                    key={d.date}
+                    aria-pressed={day.date === d.date}
+                    aria-label={
+                      formatDay(d.date) +
+                      ", " +
+                      (d.recorded ? number(d.steps) + " steps" : "no entry")
+                    }
+                    onClick={() => select(d.date)}
+                  >
+                    <span>
+                      <i style={{ height: (100 * d.steps) / max + "%" }} />
+                    </span>
+                    {formatDay(d.date, { weekday: "short" })}
+                  </button>
+                ))}
+              </div>
+            </section>
+          )}
           <section className="card recent-activity">
-            <h2>Recent sessions</h2>
+            <h2>{history ? "All sessions" : "Recent sessions"}</h2>
             {!recent.length && (
               <p>
                 Start a walk or run indoors or use GPS outdoors. Saved sessions
@@ -851,7 +859,15 @@ export function ActivityPage() {
                 <Footprints />
                 <span>
                   <b>{w.day}</b>
-                  <small>{formatDay(w.localDate)}</small>
+                  <small>
+                    {history
+                      ? formatDay(w.localDate, {
+                          day: "numeric",
+                          month: "short",
+                          year: "numeric",
+                        })
+                      : formatDay(w.localDate)}
+                  </small>
                 </span>
                 <span>
                   {clock(w.seconds)}

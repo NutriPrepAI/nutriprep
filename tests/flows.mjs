@@ -206,6 +206,8 @@ try {
   await click("Close");
   assert.equal(await field("Weight (kg)").inputValue(), "37.5");
   await click("Log set");
+  assert.equal(await field("Weight (kg)").inputValue(), "");
+  assert.equal(await field("Reps").inputValue(), "");
   await click("Skip rest");
   await click("Next");
   await click("Previous");
@@ -495,6 +497,7 @@ try {
   await click("Begin session");
   await field("Minutes").fill("4");
   await click("Log set");
+  assert.equal(await field("Minutes").inputValue(), "");
   const activeSession = (await record()).studioActive;
   assert.equal(activeSession.items[0].name, "Cycling");
   assert.deepEqual(activeSession.items[0].sets[0], {

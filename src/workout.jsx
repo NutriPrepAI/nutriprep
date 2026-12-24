@@ -924,7 +924,7 @@ function Session({ a, pause }) {
       speechSynthesis.speak(new SpeechSynthesisUtterance("Rest complete"));
   }, [left, a.restUntil]);
   const edit = (fn) => change((d) => fn(active(d)));
-  const last = x.sets.at(-1) || (x.light ? null : prev?.sets.at(-1));
+  const last = x.light ? null : prev?.sets.at(-1);
   const cycling = x.name === "Cycling";
   const profile = preferences(s);
   const outdated =
@@ -1006,7 +1006,7 @@ function Session({ a, pause }) {
                     name="weight"
                     type="number"
                     required
-                    defaultValue={last?.weight ?? 0}
+                    defaultValue={x.sets.length ? "" : (last?.weight ?? 0)}
                     min="0"
                     max="1000"
                     step="any"
@@ -1024,11 +1024,13 @@ function Session({ a, pause }) {
                   required
                   type="number"
                   defaultValue={
-                    cycling
-                      ? last?.unit === "min"
-                        ? last.reps
-                        : 3
-                      : (x.suggested ?? last?.reps ?? (x.light ? 6 : 10))
+                    x.sets.length
+                      ? ""
+                      : cycling
+                        ? last?.unit === "min"
+                          ? last.reps
+                          : 3
+                        : (x.suggested ?? last?.reps ?? (x.light ? 6 : 10))
                   }
                   min="1"
                   max="3600"
