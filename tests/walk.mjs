@@ -45,6 +45,8 @@ export async function verifyWalk(browser, address) {
         JSON.parse(localStorage.getItem("nutriprep:studio:sample:v23")),
       );
     await p.goto(address);
+    const day = await p.getByLabel("Diary date").inputValue();
+    await p.locator("nav").getByText("Run/Walk").click();
     await click("Step total and home-screen widgets");
     await p.getByText("Add a Home Screen widget").click();
     await p.getByText(/In the signed companion/).waitFor();
@@ -64,7 +66,6 @@ export async function verifyWalk(browser, address) {
     await click("Retry GPS");
     await p.getByText("Allowed", { exact: true }).waitFor();
     assert.equal(await p.evaluate(() => window.gpsRequests), 2);
-    const day = await p.getByLabel("Diary date").inputValue();
     await click("Start counting");
     await p.getByText("Live", { exact: true }).waitFor();
     await p.evaluate(async () => {
@@ -100,6 +101,7 @@ export async function verifyWalk(browser, address) {
       stopped: 1,
     });
     await p.reload();
+    await p.locator("nav").getByText("Run/Walk").click();
     await click("Resume walk");
     await p.evaluate(() => window.dispatchEvent(new Event("pagehide")));
     await p.getByText("Paused", { exact: true }).waitFor();

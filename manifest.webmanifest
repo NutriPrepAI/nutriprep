@@ -20,17 +20,6 @@
       ]
     },
     {
-      "name": "Scan food",
-      "url": "./?view=scan",
-      "icons": [
-        {
-          "src": "assets/icon-192.png",
-          "sizes": "192x192",
-          "type": "image/png"
-        }
-      ]
-    },
-    {
       "name": "Exercise videos",
       "url": "./?view=exercises",
       "icons": [

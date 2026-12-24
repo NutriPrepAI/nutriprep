@@ -585,7 +585,7 @@ export function WalkDialog() {
             className="primary"
             onClick={() => {
               start(useGPS, kind, useGPS && streets, useGPS && locked);
-              go("Home");
+              go("Run/Walk");
             }}
           >
             {outdoor && !useGPS

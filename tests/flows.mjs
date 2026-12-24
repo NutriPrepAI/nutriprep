@@ -84,6 +84,7 @@ try {
   console.log(
     "PASS dashboard dates, isolated daily steps and logged zero in trends",
   );
+  await nav("Food");
   await click("AI Scan");
   await click("Try sample portions");
   await p.locator(".scan-sweep").waitFor();
@@ -106,6 +107,7 @@ try {
       },
     }),
   );
+  await nav("Home");
   await click("Log Food");
   await click("Barcode");
   await field("Product barcode").fill("1234567890123");
@@ -113,6 +115,7 @@ try {
   assert.equal(await field("Calories (kcal)").inputValue(), "380");
   await click("Close");
   console.log("PASS sample portions and mocked Open Food Facts lookup");
+  await nav("Home");
   await click("Log Food");
   await field("Food name").fill("Test porridge");
   await field("Calories (kcal)").fill("210");
@@ -246,7 +249,9 @@ try {
   await click("Save check-in");
   await nav("Home");
   await p.locator(".stat").getByText(/7,654/).waitFor();
+  await nav("Run/Walk");
   await p.locator(".steps-card").getByText(/7,654/).waitFor();
+  await nav("Home");
   await p.getByText(/1\.75/).waitFor();
   await p.locator(".coach-banner").click();
   await field("Question").fill("Workout?");
@@ -609,6 +614,7 @@ try {
   assert.doesNotMatch(await p.locator("body").innerText(), /Strava/i);
   await click("Close");
   await p.goto(address + "?view=strava");
+  await nav("Run/Walk");
   await text("Walk / Run");
   assert.equal(await modal().count(), 0);
   await nav("Profile");
@@ -724,6 +730,7 @@ try {
   await click("Sign in");
   assert.equal(row.revision, 5);
   await p.getByText(/, Original/).waitFor();
+  await nav("Food");
   await click("AI Scan");
   await modal()
     .locator("input[type=file]")
@@ -736,7 +743,7 @@ try {
     .getByRole("combobox", { name: "Meal", exact: true })
     .selectOption("Lunch");
   await click("Add to log");
-  await text("Saved to cloud");
+  await p.locator('main[data-sync="saved"]').waitFor();
   assert.equal(row.revision, 6);
   assert.equal(row.data.extra, "preserved");
   assert.equal(Object.values(row.data.meals)[0][0].cal, 180);
@@ -745,6 +752,7 @@ try {
   assert.equal(saved[0].type, "Lunch");
   assert.deepEqual(saved[0].detectedFoods, [{ name: "Rice", grams: 150 }]);
   assert.ok(!JSON.stringify(saved).includes("base64"));
+  await nav("Home");
   await p.locator(".coach-banner").click();
   await field("Question").fill("Check progress");
   await click("Send");
@@ -756,12 +764,12 @@ try {
   await click("Knee pain");
   await click("Review workout");
   await click("Save preferences");
-  await text("Saved to cloud");
+  await p.locator('main[data-sync="saved"]').waitFor();
   assert.deepEqual(row.data.trainingPrefs.conditions, ["Knee pain"]);
   await click("Change Plan");
   await splitMenu().selectOption("Muscle pairs");
   await click("Save plan");
-  await text("Saved to cloud");
+  await p.locator('main[data-sync="saved"]').waitFor();
   assert.equal(row.revision, 8);
   assert.equal(row.data.studioTraining.split, "Muscle pairs");
   assert.equal(row.data.extra, "preserved");
@@ -785,6 +793,7 @@ try {
   await click("Save Reminder");
   await p.locator("#npReminderForm").waitFor({ state: "hidden" });
   await click("Close");
+  await nav("Food");
   await click("AI Scan");
   await click("Text");
   await field("Describe your meal").fill("Dinner: a cup of dal");
@@ -795,7 +804,7 @@ try {
   await click("Review & log");
   assert.equal(row.revision, 8);
   await click("Add to diary");
-  await text("Saved to cloud");
+  await p.locator('main[data-sync="saved"]').waitFor();
   assert.equal(row.revision, 9);
   const detected = Object.values(row.data.meals)[0].at(-1);
   assert.equal(detected.type, "Dinner");
@@ -815,7 +824,7 @@ try {
   await modal()
     .getByRole("button", { name: /^Add to / })
     .click();
-  await text("Saved to cloud");
+  await p.locator('main[data-sync="saved"]').waitFor();
   assert.equal(row.revision, 10);
   assert.deepEqual(row.data.meals[nextDate], [sourceMeals[0]]);
   assert.deepEqual(row.data.meals[today], sourceMeals);

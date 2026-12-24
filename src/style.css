@@ -1456,7 +1456,7 @@ dialog::backdrop {
     left: 0;
     right: 0;
     display: grid;
-    grid-template-columns: repeat(5, 1fr);
+    grid-template-columns: repeat(6, minmax(0, 1fr));
     padding: 7px max(7px, calc((100vw - 550px) / 2))
       calc(7px + env(safe-area-inset-bottom));
     background: #091421f5;
@@ -3803,5 +3803,117 @@ dialog:has(.exercise-guide) {
   .goal-award {
     gap: 11px;
     padding: 12px;
+  }
+}
+
+@media (max-width: 400px) {
+  nav button {
+    font-size: 9px;
+    padding-inline: 0;
+    min-width: 0;
+  }
+}
+
+/* Route canvas and floating map controls */
+.route-map,
+.route-wait {
+  background:
+    radial-gradient(ellipse at top right, #dcece1, transparent 65%), #eef1f4;
+  color: #253546;
+  border: 1px solid #16294a18;
+  border-radius: 22px;
+  font-family: -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+}
+.route-wait svg {
+  color: #007aff;
+}
+.route-map {
+  height: clamp(300px, 49dvh, 510px);
+}
+.activity-summary .route-map {
+  height: clamp(245px, 36dvh, 370px);
+}
+.route-layer .leaflet-tile-pane {
+  filter: saturate(0.72) brightness(1.04);
+}
+.route-layer .leaflet-control-scale-line,
+.route-map .route-credit {
+  background: #ffffffd9;
+  color: #24354c;
+  border-color: #354860;
+}
+.route-map .route-pin {
+  box-sizing: border-box;
+  background: #23ad57;
+  border: 3px solid white;
+  box-shadow: 0 1px 5px #10273c60;
+}
+.route-map .route-pin.route-end {
+  background: #ff453a;
+}
+.route-map.is-live .route-pin.route-end {
+  background: #007aff;
+  box-shadow:
+    0 1px 6px #173f8580,
+    0 0 0 13px #007aff30,
+    0 0 0 14px #007aff22;
+}
+.route-map .map-modes,
+.route-map .map-zoom,
+.route-map .retry-tiles {
+  background: rgba(255, 255, 255, 0.91);
+  backdrop-filter: blur(16px);
+  box-shadow:
+    0 2px 12px #14223d22,
+    0 0 0 1px #182e4610;
+  border-radius: 15px;
+  gap: 0;
+  padding: 3px;
+}
+.route-map .map-modes button,
+.route-map .map-zoom button,
+.route-map .retry-tiles {
+  min-width: 44px;
+  height: 44px;
+  border: 0;
+  color: #145db8;
+  font-size: 13px;
+  font-weight: 600;
+}
+.route-map .map-modes button,
+.route-map .map-zoom button {
+  background: transparent;
+  box-shadow: none;
+  border-radius: 12px;
+}
+.route-map button svg {
+  width: 20px;
+  height: 20px;
+}
+.route-map .map-modes button[aria-pressed="true"] {
+  background: #e0eeff;
+  color: #0059c3;
+}
+.route-map button:focus-visible {
+  outline: 3px solid #064eae;
+  outline-offset: -3px;
+}
+.route-map .map-zoom:after {
+  content: "";
+  position: absolute;
+  inset: 50% 10px auto;
+  height: 1px;
+  background: #24354c24;
+}
+@media (max-width: 370px) {
+  .route-map .map-modes button:first-child {
+    padding: 0 5px;
+    gap: 3px;
+  }
+  .route-map .map-modes {
+    left: 5px;
+  }
+  .route-map .map-zoom {
+    right: 5px;
   }
 }

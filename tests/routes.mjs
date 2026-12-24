@@ -77,6 +77,7 @@ export async function verifyRoutes(browser, address) {
         }
       }, android);
       await p.goto(address);
+      await nav("Run/Walk");
       if (android) await p.getByText(/7,280 steps today/).waitFor();
       await click("Walk / Run");
       await click("Run");
@@ -125,6 +126,7 @@ export async function verifyRoutes(browser, address) {
       });
       await p.locator(".route-end").waitFor();
       await click("Fit whole route");
+      assert.equal(await p.locator(".route-layer path").last().getAttribute("stroke"), "#087aff");
       assert.equal(tiles, 0);
       assert.ok((await p.locator(".route-layer path").count()) >= 2);
       const rendered = await p

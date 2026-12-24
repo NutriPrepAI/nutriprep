@@ -9,7 +9,6 @@ import {
   Bell,
   ChevronDown,
   Plus,
-  Camera,
   ClipboardList,
   ChevronRight,
   Sparkles,
@@ -17,7 +16,6 @@ import {
   Footprints,
   Droplets,
   Moon,
-  CloudCheck,
 } from "lucide-react";
 import {
   localDay,
@@ -69,6 +67,7 @@ import { StepCard, useWalk, WalkDialog } from "./walkTracker";
 const nav = {
   Home: House,
   Food: Utensils,
+  "Run/Walk": Footprints,
   Workout: Dumbbell,
   Progress: ChartNoAxesColumn,
   Profile: UserRound,
@@ -321,7 +320,9 @@ function Studio({ account, status, exit }) {
           ? "Food"
           : ["exercises", "adapt", "plan", "pairs", "trainer"].includes(view)
             ? "Workout"
-            : "Home",
+            : view === "walk"
+              ? "Run/Walk"
+              : "Home",
     ),
     [date, setDate] = useState(localDay),
     [modal, open] = useState(
@@ -452,7 +453,11 @@ function Studio({ account, status, exit }) {
     date,
     setDate,
     modal,
-    open,
+    open(next) {
+      if (["log", "scan", "barcode"].includes(next?.id)) setTab("Food");
+      if (next?.id === "walk") setTab("Run/Walk");
+      open(next);
+    },
     dismiss,
     notify,
     exit,
@@ -504,7 +509,7 @@ function Studio({ account, status, exit }) {
           </div>
         </div>
       </header>
-      <main className="shell content">
+      <main className="shell content" data-sync={status}>
         {["error", "conflict"].includes(status) && (
           <div role="alert" className="warning">
             Changes unsaved.{" "}
@@ -521,8 +526,8 @@ function Studio({ account, status, exit }) {
             )}
           </div>
         )}
-        {tracker.walk && tab !== "Home" && (
-          <button className="activity-return" onClick={() => go("Home")}>
+        {tracker.walk && tab !== "Run/Walk" && (
+          <button className="activity-return" onClick={() => go("Run/Walk")}>
             <span>
               {tracker.walk.kind || "Walk"} ·{" "}
               {tracker.walk.running ? "Live" : "Paused"}
@@ -536,6 +541,21 @@ function Studio({ account, status, exit }) {
         )}
         {tab === "Home" ? (
           <Home />
+        ) : tab === "Run/Walk" ? (
+          <section aria-label="Run and walk tracking">
+            <h1>Run/Walk</h1>
+            <StepCard />
+            <p>
+              Choose an indoor session or head outdoors with GPS. Review saved
+              sessions in Workout history.
+            </p>
+            <Button
+              icon={ChartNoAxesColumn}
+              onClick={() => go("Workout", "History")}
+            >
+              View history
+            </Button>
+          </section>
         ) : tab === "Food" ? (
           <Food />
         ) : tab === "Workout" ? (
@@ -545,23 +565,18 @@ function Studio({ account, status, exit }) {
         ) : (
           <Profile />
         )}
-        <footer>
-          {user ? (
-            <span>
-              <CloudCheck />
-              {status === "saved"
-                ? "Saved to cloud"
-                : status === "saving"
-                  ? "Saving…"
-                  : "Save pending"}
-            </span>
-          ) : (
+        {!user && (
+          <footer>
             <button className="link" onClick={exit}>
               Sample profile · Sign in
             </button>
-          )}
-          <span>NutriPrep · V23</span>
-        </footer>
+          </footer>
+        )}
+        {user && status !== "saved" && (
+          <footer role="status">
+            {status === "saving" ? "Saving…" : "Save pending"}
+          </footer>
+        )}
       </main>
       {modal &&
         (modal.id === "cheers" ? (
@@ -632,8 +647,16 @@ function Home() {
         ? open({ id: "start", day })
         : go("Workout");
   const actions = [
-    [Utensils, "Log Food", "violet", () => open({ id: "log" })],
-    [Camera, "AI Scan", "cyan", () => open({ id: "scan" })],
+    [
+      Utensils,
+      "Log Food",
+      "violet",
+      () => {
+        go("Food");
+        open({ id: "log" });
+      },
+    ],
+    [Footprints, "Run/Walk", "cyan", () => go("Run/Walk")],
     [
       Dumbbell,
       a ? "Resume Workout" : p.blocked ? "View Workout" : "Start Workout",
@@ -662,7 +685,7 @@ function Home() {
         </div>
         <DatePicker />
       </div>
-      {(today || tracker.walk) && <StepCard />}
+
       <div className="home-grid">
         <section className="card nutrition-card">
           <SectionTitle

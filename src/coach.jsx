@@ -143,7 +143,7 @@ export function Coach() {
     }
   }
   const prompts = [
-    [Utensils, "Analyse my meal photo", () => open({ id: "scan" })],
+    [Utensils, "Open food diary", () => go("Food")],
     [Dumbbell, "Create a workout plan", () => open({ id: "plan" })],
     [HeartPulse, "Adjust for injuries or health", () => open({ id: "adapt" })],
     [

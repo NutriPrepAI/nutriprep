@@ -54,8 +54,8 @@ const controls = { animate: false };
 function fit(map, route) {
   map.fitBounds(route.flat(), {
     ...controls,
-    paddingTopLeft: [34, 40],
-    paddingBottomRight: [42, 32],
+    paddingTopLeft: [32, 74],
+    paddingBottomRight: [64, 38],
     maxZoom: 18,
   });
 }
@@ -111,13 +111,13 @@ function MapView({ route, live, streets, setStreets }) {
             keyboard: false,
             icon: L.divIcon({
               className: "route-pin " + name,
-              iconSize: [16, 16],
+              iconSize: [19, 19],
             }),
           }).addTo(map);
         const start = pin("route-start"),
-          end = pin("route-end");
-        const outline = line("#021221", 9, 0.88),
-          path = line("#46f5c3", 5, 1);
+          end = pin("route-end").setZIndexOffset(1000);
+        const outline = line("#ffffff", 10, 0.98),
+          path = line("#087aff", 6, 1);
         map.on("dragstart", () => setFollow("free"));
         map.on("zoomstart", (e) => {
           if (e.pinch || map.touchZoom?._zooming) setFollow("free");
