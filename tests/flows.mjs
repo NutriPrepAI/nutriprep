@@ -71,6 +71,11 @@ try {
   assert.equal(healthRecord.health[previous].steps, 0);
   assert.equal(healthRecord.steps[today], 6450);
   assert.equal(healthRecord.studioWater[previous], undefined);
+  await nav("Run/Walk");
+  await p.locator(".step-bars button").nth(5).click();
+  assert.equal(await p.locator(".step-week p b").innerText(), "0");
+  await p.locator(".step-bars button").last().click();
+  assert.equal(await p.locator(".step-week p b").innerText(), "6,450");
   await nav("Home");
   await nav("Progress");
   await p.getByRole("combobox", { name: "Metric" }).selectOption("Steps");
@@ -286,7 +291,14 @@ try {
   );
   for (const width of [320, 375, 390, 740, 768, 1024, 1440]) {
     await p.setViewportSize({ width, height: 840 });
-    for (const t of ["Home", "Food", "Workout", "Progress", "Profile"]) {
+    for (const t of [
+      "Home",
+      "Food",
+      "Run/Walk",
+      "Workout",
+      "Progress",
+      "Profile",
+    ]) {
       await nav(t);
       assert.ok(
         await p.evaluate(
@@ -296,7 +308,7 @@ try {
       );
     }
   }
-  console.log("PASS all five tabs at seven viewport sizes");
+  console.log("PASS all six tabs at seven viewport sizes");
   await nav("Workout");
   await click("Exercises");
   await field("Find an exercise").fill("triceps cable overhead");

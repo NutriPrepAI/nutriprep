@@ -62,7 +62,7 @@ import { useGpsAccess } from "./gps";
 import { Coach } from "./coach";
 import { clock, widgetReading } from "./walk";
 import { SavedActivity } from "./routeMap";
-import { StepCard, useWalk, WalkDialog } from "./walkTracker";
+import { ActivityPage, useWalk, WalkDialog } from "./walkTracker";
 
 const nav = {
   Home: House,
@@ -542,20 +542,7 @@ function Studio({ account, status, exit }) {
         {tab === "Home" ? (
           <Home />
         ) : tab === "Run/Walk" ? (
-          <section aria-label="Run and walk tracking">
-            <h1>Run/Walk</h1>
-            <StepCard />
-            <p>
-              Choose an indoor session or head outdoors with GPS. Review saved
-              sessions in Workout history.
-            </p>
-            <Button
-              icon={ChartNoAxesColumn}
-              onClick={() => go("Workout", "History")}
-            >
-              View history
-            </Button>
-          </section>
+          <ActivityPage />
         ) : tab === "Food" ? (
           <Food />
         ) : tab === "Workout" ? (

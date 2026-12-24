@@ -13,7 +13,7 @@ import {
   Flag,
   ChevronRight,
 } from "lucide-react";
-import { localDay, number, formatDay } from "./model";
+import { localDay, number, formatDay, delta } from "./model";
 import { useApp, Modal, Button, Field, Message, Tabs } from "./ui";
 import {
   pedometer,
@@ -694,5 +694,179 @@ export function WalkDialog() {
         </button>
       </form>
     </Modal>
+  );
+}
+
+function TrailArt() {
+  return (
+    <svg
+      aria-hidden="true"
+      className="trail-art"
+      viewBox="0 0 520 180"
+      preserveAspectRatio="xMaxYMid slice"
+    >
+      <defs>
+        <linearGradient id="dawn" x2="0" y2="1">
+          <stop stopColor="#176494" />
+          <stop offset=".67" stopColor="#84dfd2" />
+          <stop offset="1" stopColor="#ffe19d" />
+        </linearGradient>
+        <linearGradient id="haze">
+          <stop stopColor="#10283c" />
+          <stop offset=".72" stopColor="#10283c" stopOpacity="0" />
+        </linearGradient>
+      </defs>
+      <rect width="520" height="180" fill="url(#dawn)" />
+      <circle cx="401" cy="68" r="39" fill="#fff1ba" />
+      <path
+        fill="#388698"
+        d="M0 119L187 61 250 89 299 45 319 57 340 48 426 111 520 47V180H0Z"
+      />
+      <path
+        fill="#96dbd6"
+        d="M276 65L299 45 319 57 340 48 371 71 343 60 334 67 307 55 301 63 296 57Z"
+      />
+      <path
+        fill="#14657b"
+        d="M0 83L220 73 324 106 381 85 429 101 520 64V180H0Z"
+      />
+      <path fill="#114458" d="M0 79Q202 67 335 121Q421 114 520 81V180H0Z" />
+      <path fill="#0e303f" d="M0 119Q232 94 360 138Q440 124 520 102V180H0Z" />
+      <path
+        fill="#72e4cb"
+        d="M392 111Q321 122 382 131T347 151Q309 160 289 180H352Q362 164 399 154T378 128Q342 122 392 111"
+      />
+      {[245, 266, 285, 460, 484, 507, 445].map((x, i) => (
+        <path
+          key={x}
+          transform={`translate(${x} ${i < 3 ? 128 : 139}) scale(${[1.2, 0.8, 0.52, 0.8, 1.25, 1.6, 0.5][i]})`}
+          fill="#0a293a"
+          d="M0 -57L-9 -32H-5L-13 -17H-8L-17 0H17L8 -17H13L5 -32H9Z"
+        />
+      ))}
+      <rect width="520" height="180" fill="url(#haze)" />
+    </svg>
+  );
+}
+
+export function ActivityPage() {
+  const {
+    s,
+    cfg,
+    tracker: { walk },
+    go,
+    open,
+  } = useApp();
+  const today = localDay();
+  const [selected, select] = useState(null);
+  const week = Array.from({ length: 7 }, (_, i) => {
+    const date = delta(today, i - 6);
+    const live = walk?.localDate === date ? walk.steps : 0;
+    const recorded =
+      s.steps[date] != null ||
+      s.health[date]?.steps != null ||
+      live > 0 ||
+      date === today;
+    return { date, recorded, steps: dailySteps(s, date) + live };
+  });
+  const day = week.find((d) => d.date === selected) || week[6];
+  const max = Math.max(1, cfg.stepGoal, ...week.map((d) => d.steps));
+  const recent = (s.studioWalks || []).slice(-3).reverse();
+  return (
+    <section className="activity-page" aria-label="Run and walk tracking">
+      <div className="spread activity-title">
+        <h1>Run/Walk</h1>
+        <button
+          className="link inline"
+          onClick={() => go("Workout", "History")}
+        >
+          View history <ChevronRight />
+        </button>
+      </div>
+      <div className={"activity-layout" + (walk ? " tracking" : "")}>
+        <div>
+          {!walk && (
+            <div className="trail-banner">
+              <TrailArt />
+              <div>
+                <span>{formatDay(today)}</span>
+                <strong>
+                  {week[6].steps >= cfg.stepGoal
+                    ? "100%"
+                    : number(cfg.stepGoal - week[6].steps)}
+                </strong>
+                <p>
+                  {week[6].steps >= cfg.stepGoal
+                    ? "Daily goal reached"
+                    : "steps to your goal"}
+                </p>
+              </div>
+            </div>
+          )}
+          <StepCard />
+        </div>
+        <div className="activity-side">
+          <section className="card step-week">
+            <div className="spread">
+              <h2>Last 7 days</h2>
+              <small>Steps</small>
+            </div>
+            <p aria-live="polite">
+              {formatDay(day.date)} ·{" "}
+              <b>{day.recorded ? number(day.steps) : "No entry"}</b>
+            </p>
+            <div className="step-bars">
+              {week.map((d) => (
+                <button
+                  key={d.date}
+                  aria-pressed={day.date === d.date}
+                  aria-label={
+                    formatDay(d.date) +
+                    ", " +
+                    (d.recorded ? number(d.steps) + " steps" : "no entry")
+                  }
+                  onClick={() => select(d.date)}
+                >
+                  <span>
+                    <i style={{ height: (100 * d.steps) / max + "%" }} />
+                  </span>
+                  {formatDay(d.date, { weekday: "short" })}
+                </button>
+              ))}
+            </div>
+          </section>
+          <section className="card recent-activity">
+            <h2>Recent sessions</h2>
+            {!recent.length && (
+              <p>
+                Start a walk or run indoors or use GPS outdoors. Saved sessions
+                will appear here.
+              </p>
+            )}
+            {recent.map((w) => (
+              <button
+                key={w.date}
+                onClick={() => open({ id: "activity-summary", record: w })}
+              >
+                <Footprints />
+                <span>
+                  <b>{w.day}</b>
+                  <small>{formatDay(w.localDate)}</small>
+                </span>
+                <span>
+                  {clock(w.seconds)}
+                  <small>
+                    {w.distanceKm > 0
+                      ? w.distanceKm + " km"
+                      : number(w.steps) + " steps"}
+                  </small>
+                </span>
+                <ChevronRight />
+              </button>
+            ))}
+          </section>
+        </div>
+      </div>
+    </section>
   );
 }

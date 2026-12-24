@@ -3917,3 +3917,258 @@ dialog:has(.exercise-guide) {
     right: 5px;
   }
 }
+
+/* Keep the six destinations clear of the brand and account controls. */
+@media (min-width: 741px) {
+  .header-in {
+    gap: 16px;
+  }
+  .header-in > button,
+  .tools,
+  .user-menu,
+  .avatar {
+    flex-shrink: 0;
+  }
+  .header-in nav {
+    margin: 0;
+    gap: clamp(4px, 1vw, 15px);
+  }
+  .header-in nav button {
+    padding-inline: 5px;
+    gap: 6px;
+    font-size: 14px;
+    white-space: nowrap;
+  }
+  .header-in .tools {
+    gap: 12px;
+  }
+  .header-in .brand {
+    font-size: 24px;
+  }
+  .header-in .emblem {
+    width: 41px;
+  }
+  .header-in .sample {
+    display: none;
+  }
+}
+@media (min-width: 741px) and (max-width: 1080px) {
+  .header-in nav button {
+    flex-direction: column;
+    font-size: 12px;
+    padding-inline: 3px;
+  }
+  .header-in .tools {
+    gap: 6px;
+  }
+  .header-in .user-menu {
+    padding-left: 6px;
+  }
+  .header-in .emblem {
+    display: none;
+  }
+  .header-in nav {
+    gap: 5px;
+  }
+}
+@media (min-width: 741px) and (max-width: 835px) {
+  .header-in .brand {
+    font-size: 20px;
+  }
+  .header-in .tools .install-chip {
+    display: none;
+  }
+}
+@media (max-width: 740px) {
+  .header-in nav {
+    padding-inline: max(5px, calc((100vw - 550px) / 2));
+    gap: 1px;
+  }
+  .header-in nav button {
+    font-size: clamp(10px, 2.85vw, 12px);
+    letter-spacing: -0.25px;
+    white-space: nowrap;
+    min-width: 0;
+    padding-inline: 0;
+  }
+  .header-in nav button[aria-current] {
+    background: #16334c;
+    color: #79dcff;
+  }
+  .header-in nav button[aria-current]:after {
+    display: none;
+  }
+  .header-in .sample {
+    display: none;
+  }
+  .actions button {
+    line-height: 1.25;
+    min-height: 84px;
+  }
+}
+button:focus-visible,
+a:focus-visible {
+  outline: 2px solid #68dfff;
+  outline-offset: 2px;
+}
+.activity-title {
+  margin-bottom: var(--gap);
+}
+.activity-title .link {
+  gap: 3px;
+  min-height: 40px;
+  font-size: 14px;
+}
+.activity-title svg,
+.recent-activity button svg:last-child {
+  width: 16px;
+}
+.activity-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  gap: var(--gap);
+  align-items: start;
+}
+.activity-side {
+  display: grid;
+  gap: var(--gap);
+  min-width: 0;
+}
+.trail-banner {
+  position: relative;
+  isolation: isolate;
+  border-radius: 19px 19px 0 0;
+  overflow: hidden;
+  background: #10283c;
+}
+.trail-art {
+  position: absolute;
+  height: 100%;
+  width: min(100%, 650px);
+  right: 0;
+  top: 0;
+  z-index: -1;
+}
+.trail-banner > div {
+  padding: clamp(20px, 3vw, 32px);
+  background: linear-gradient(90deg, #10283cf5, transparent 78%);
+}
+.trail-banner span {
+  font-size: 13px;
+  color: #bce5ed;
+  font-weight: 600;
+}
+.trail-banner strong {
+  display: block;
+  font-size: clamp(38px, 5vw, 56px);
+  letter-spacing: -2px;
+  margin: 6px 0 0;
+  line-height: 1.1;
+}
+.trail-banner p {
+  margin: 4px 0;
+  color: #e5f6ff;
+  font-size: 14px;
+}
+.trail-banner + .steps-card {
+  border-radius: 0 0 19px 19px;
+  border-top: none;
+}
+.activity-layout .steps-card {
+  margin: 0;
+}
+.activity-layout .steps-card .walk-start {
+  min-height: 44px;
+}
+.activity-side h2 {
+  font-size: 18px;
+  letter-spacing: -0.5px;
+}
+.activity-side p {
+  margin: 10px 0 0;
+  font-size: 14px;
+  line-height: 1.55;
+  color: #afc2d8;
+}
+.step-week p b {
+  color: #65f3d4;
+  font-variant-numeric: tabular-nums;
+}
+.step-bars {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  margin-top: 16px;
+}
+.step-bars button {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  color: #adbed4;
+  font-size: 12px;
+  padding: 0;
+}
+.step-bars span {
+  display: flex;
+  align-items: end;
+  width: 53%;
+  max-width: 30px;
+  height: 90px;
+  border-radius: 8px;
+  background: #1b3146;
+  overflow: hidden;
+}
+.step-bars i {
+  background: linear-gradient(#42cbff, #0877d4);
+  width: 100%;
+  border-radius: 8px;
+}
+.step-bars button[aria-pressed="true"] {
+  color: #75f5d9;
+  font-weight: 700;
+}
+.step-bars button[aria-pressed="true"] i {
+  background: linear-gradient(#7bffdc, #12ac98);
+}
+.recent-activity button {
+  display: grid;
+  width: 100%;
+  grid-template-columns: auto 1fr auto auto;
+  gap: 12px;
+  align-items: center;
+  text-align: left;
+  margin-top: 12px;
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+.recent-activity svg {
+  color: #5ee5cd;
+}
+.recent-activity small {
+  display: block;
+  margin-top: 4px;
+}
+.recent-activity span:last-of-type {
+  text-align: right;
+}
+@media (max-width: 900px) {
+  .activity-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .activity-layout.tracking .step-week {
+    display: none;
+  }
+}
+@media (max-width: 480px) {
+  .trail-banner > div {
+    background: linear-gradient(
+      90deg,
+      #10283c 0%,
+      #10283cb0 36%,
+      transparent 75%
+    );
+  }
+  .trail-art {
+    width: 100%;
+    height: 100%;
+  }
+}

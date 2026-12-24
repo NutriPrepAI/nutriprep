@@ -166,6 +166,10 @@ export async function verifyRoutes(browser, address) {
         localStorage.getItem("nutriprep:studio:sample:v23"),
       );
       assert.equal(JSON.parse(raw).studioWalks[0].day, "Run");
+      await nav("Run/Walk");
+      await p.locator(".recent-activity button").first().click();
+      await p.locator(".route-end").waitFor();
+      await click("Close");
       assert.doesNotMatch(raw, /78\.123456/);
       const routes = () =>
         p.evaluate(
