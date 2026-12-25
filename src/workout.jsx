@@ -1,3 +1,4 @@
+import { StrengthPage, RestTools, SessionOrder, SetFeedback } from "./strength";
 import { TrainerLink } from "./motivation";
 import { useState, useEffect } from "react";
 import {
@@ -5,7 +6,6 @@ import {
   Download,
   Play,
   Clock3,
-  Timer,
   Plus,
   ChevronRight,
   ArrowLeftRight,
@@ -463,12 +463,16 @@ export function Workout() {
           Change Plan
         </Button>
       </PageTop>
-      <Tabs
-        items={["My Plan", "Exercises", "History"]}
-        value={workTab}
-        onChange={setWorkTab}
-      />
-      {workTab === "Exercises" ? (
+      <div className="work-nav">
+        <Tabs
+          items={["My Plan", "Exercises", "Insights", "History"]}
+          value={workTab}
+          onChange={setWorkTab}
+        />
+      </div>
+      {workTab === "Insights" ? (
+        <StrengthPage />
+      ) : workTab === "Exercises" ? (
         <section className="exercise-library">
           <Exercises />
         </section>
@@ -923,6 +927,15 @@ function Session({ a, pause }) {
     )
       speechSynthesis.speak(new SpeechSynthesisUtterance("Rest complete"));
   }, [left, a.restUntil]);
+  useEffect(() => {
+    if (
+      a.restUntil &&
+      left === 0 &&
+      now - a.restUntil < 1500 &&
+      s.settings.restBuzz
+    )
+      navigator.vibrate?.([180, 75, 180]);
+  }, [left, a.restUntil]);
   const edit = (fn) => change((d) => fn(active(d)));
   const last = x.light ? null : prev?.sets.at(-1);
   const cycling = x.name === "Cycling";
@@ -983,8 +996,9 @@ function Session({ a, pause }) {
               Previous session ·{" "}
               {prev ? prev.sets.map(setLabel).join(", ") : "No previous sets"}
             </small>
+            <SetFeedback x={x} a={a} />
             <form
-              key={a.index + "-" + x.sets.length}
+              key={x.name + "-" + x.sets.length}
               onSubmit={(e) => {
                 e.preventDefault();
                 const fields = Object.fromEntries(new FormData(e.target));
@@ -994,7 +1008,8 @@ function Session({ a, pause }) {
                     reps: +fields.reps,
                     unit: unitFor(x.name),
                   });
-                  rec.restUntil = Date.now() + (x.rest || 90) * 1000;
+                  rec.restUntil =
+                    Date.now() + (rec.restSeconds ?? x.rest ?? 90) * 1000;
                 });
                 tick(Date.now());
               }}
@@ -1042,23 +1057,7 @@ function Session({ a, pause }) {
             </form>
           </>
         )}
-        {left > 0 && (
-          <div className="spread">
-            <span className="inline">
-              <Timer /> Rest · {left}s
-            </span>
-            <button
-              className="link"
-              onClick={() =>
-                edit((rec) => {
-                  delete rec.restUntil;
-                })
-              }
-            >
-              Skip rest
-            </button>
-          </div>
-        )}
+        <RestTools a={a} x={x} edit={edit} left={left} />
         {x.sets.map((set, i) => (
           <div className="spread" key={i}>
             Set {i + 1} · {setLabel(set)}
@@ -1096,23 +1095,7 @@ function Session({ a, pause }) {
           Finish workout
         </Button>
       </section>
-      <section className="card">
-        <h2>Session</h2>
-        {a.items.map((it, i) => (
-          <Row
-            key={i}
-            image={picture(it)}
-            sub={it.sets.length + " / " + (it.target || 3) + " sets"}
-            onClick={() =>
-              edit((rec) => {
-                rec.index = i;
-              })
-            }
-          >
-            {it.name}
-          </Row>
-        ))}
-      </section>
+      <SessionOrder a={a} edit={edit} picture={picture} />{" "}
     </div>
   );
 }

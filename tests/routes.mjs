@@ -41,6 +41,12 @@ export async function verifyRoutes(browser, address) {
         });
         Object.defineProperty(navigator, "geolocation", {
           value: {
+            getCurrentPosition(fn) {
+              fn({
+                coords: { latitude: 0, longitude: 78.123456, accuracy: 4 },
+                timestamp: Date.now(),
+              });
+            },
             watchPosition(fn) {
               window.fix = fn;
               return 1;
@@ -79,10 +85,28 @@ export async function verifyRoutes(browser, address) {
       await p.goto(address);
       await nav("Run/Walk");
       if (android) await p.getByText(/7,280 steps today/).waitFor();
+      if (!android) {
+        await click("Plan a route");
+        await click("Centre on my location");
+        const canvas = p.locator(".course-host");
+        await canvas.locator(".leaflet-control-scale-line").waitFor();
+        await click("Add centre");
+        await canvas.click({ position: { x: 190, y: 160 } });
+        await click("Undo point");
+        await canvas.click({ position: { x: 240, y: 140 } });
+        await p.getByLabel("Route name").fill("Test path");
+        await click("Save route");
+        await p.getByText("Test path", { exact: true }).waitFor();
+        assert.equal(tiles, 0);
+      }
       await click("Walk / Run");
       await click("Run");
       await p.getByText("Allowed", { exact: true }).waitFor();
       if (android) await p.getByLabel(/Track with screen locked/).check();
+      else {
+        await p.getByLabel(/Auto-pause/).check();
+        await p.getByLabel(/Route guide/).selectOption({ label: "Test path" });
+      }
       await click("Start run");
       if (android) {
         await p.evaluate(() => {
@@ -112,6 +136,22 @@ export async function verifyRoutes(browser, address) {
         continue;
       }
       await p.evaluate(() => {
+        for (let i = 0; i < 3; i++) {
+          window.advance(6000);
+          window.fix({
+            coords: { latitude: 0, longitude: 78.123456, accuracy: 4 },
+            timestamp: Date.now(),
+          });
+        }
+      });
+      await p.getByText("Auto-paused", { exact: true }).waitFor();
+      await p.evaluate(() => {
+        window.advance(20000);
+        window.fix({
+          coords: { latitude: 0, longitude: 78.123456, accuracy: 4, speed: 2 },
+          timestamp: Date.now(),
+        });
+        window.advance(1000);
         for (let i = 0; i <= 44; i++) {
           if (i) window.advance(12000);
           window.fix({
@@ -119,6 +159,8 @@ export async function verifyRoutes(browser, address) {
               latitude: 0,
               longitude: 78.123456 + i * 0.00045,
               accuracy: 4,
+              altitude: 100 + i,
+              altitudeAccuracy: 3,
             },
             timestamp: Date.now(),
           });
@@ -126,6 +168,7 @@ export async function verifyRoutes(browser, address) {
       });
       await p.locator(".route-end").waitFor();
       await click("Fit whole route");
+      await p.locator(".route-layer path[stroke-dasharray]").waitFor();
       assert.equal(
         await p.locator(".route-layer path").last().getAttribute("stroke"),
         "#fc4c02",
@@ -175,16 +218,30 @@ export async function verifyRoutes(browser, address) {
       const keep = p.getByLabel("Keep route on this device");
       assert.equal(await keep.isChecked(), false);
       await keep.check();
+      await click("Pace colours");
+      await p.getByText("Faster", { exact: false }).first().waitFor();
       await click("Save run");
       const raw = await p.evaluate(() =>
         localStorage.getItem("nutriprep:studio:sample:v23"),
       );
-      assert.equal(JSON.parse(raw).studioWalks[0].day, "Run");
+      const run = JSON.parse(raw).studioWalks[0];
+      assert.equal(run.day, "Run");
+      assert.ok(run.gain >= 36);
+      assert.equal(run.seconds, 547);
       await nav("Run/Walk");
       await p.locator(".recent-activity button").first().click();
       await p.locator(".route-end").waitFor();
+      await click("Add to favourites");
+      await click("Pace colours");
+      assert.ok((await p.locator(".route-layer path").count()) > 2);
+      const download = p.waitForEvent("download");
+      await click("Download activity card");
+      assert.equal((await download).suggestedFilename(), "NutriPrep-Run.png");
       await click("Close");
-      assert.doesNotMatch(raw, /78\.123456/);
+      await click("View history");
+      await p.getByLabel("Show sessions").selectOption("Favourites");
+      assert.equal(await p.locator(".recent-activity button").count(), 1);
+      assert.doesNotMatch(raw, /78\.123456|Test path|guide|longitude/);
       const routes = () =>
         p.evaluate(
           () =>
@@ -194,6 +251,9 @@ export async function verifyRoutes(browser, address) {
         );
       assert.equal(await routes(), 1);
       await p.reload();
+      await nav("Run/Walk");
+      await click("Delete route Test path");
+      assert.equal(await p.getByText("Test path", { exact: true }).count(), 0);
       await nav("Workout");
       await click("History");
       await click("View run summary");

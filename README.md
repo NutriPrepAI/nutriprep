@@ -77,15 +77,28 @@ The browser suite starts a temporary server on port 4315. It uses Chromium with 
 
 ## Steps, walks and runs
 
-Choose **Home → Walk / Run** or open `?view=walk`. Select a walk or run and indoor or outdoor tracking. **Allow GPS** checks access before recording. Outdoors, reliable fixes draw a live route and measure distance, recent pace and average pace. Pausing or losing GPS for over a minute starts a new line. Indoor and no-GPS activities use motion and a timer. Enter treadmill distance at the finish.
+Choose **Run/Walk → Walk / Run** or open `?view=walk`. Select a walk or run and indoor or outdoor tracking. **Allow GPS** checks access before recording. Outdoors, reliable fixes draw a live route and measure distance, recent pace and average pace. Pausing or losing GPS for over a minute starts a new line. Indoor and no-GPS activities use motion and a timer. Enter treadmill distance at the finish.
 
-Keep the phone awake with the web app visible. NutriPrep requests a screen wake lock where supported. Locking or switching away pauses the browser session. Reopening the same tab can recover a paused summary, without coordinates. **Home → Background steps** explains Apple Health imports. For a locked-screen recording on iPhone, use a compatible workout app and import the summary afterwards.
+Keep the phone awake with the web app visible. NutriPrep requests a screen wake lock where supported. Locking or switching away pauses the browser session. Reopening the same tab can recover a paused summary, without coordinates. **Run/Walk → Background steps** explains Apple Health imports. For a locked-screen recording on iPhone, use a compatible workout app and import the summary afterwards.
 
 The route-only display uses Leaflet locally. **Streets** optionally requests map images from OpenStreetMap, which receives your IP and the map areas viewed. Street tiles are never prefetched for offline use. Without connectivity the route line still works.
 
-Finish to review totals and kilometre splits. Correct steps or distance before saving. Leave step addition unchecked if your phone or watch already counted them. Saving syncs totals and splits to the signed-in account. Coordinates are discarded by default. **Keep route on this device** stores a private copy in local browser storage outside account sync and JSON backups. Open **Workout → History → View summary** to see it again or remove just the route. Use a private device. Clearing browser storage removes local routes.
+Finish to review totals and kilometre splits. Correct steps or distance before saving. Leave step addition unchecked if your phone or watch already counted them. Saving syncs totals and splits to the signed-in account. Coordinates are discarded by default. **Keep route on this device** stores a private copy in local browser storage outside account sync and JSON backups. Open **Run/Walk → View history** to see it again or remove just the route. Use a private device. Clearing browser storage removes local routes.
 
 See [phone setup](widgets/README.md) for Android background recording and widgets.
+
+### Running tools
+
+- Set a weekly distance goal in **Run/Walk → This week**. The week starts Monday. Personal bests use saved NutriPrep runs and walks, with complete kilometre splits for pace records. A saved summary can be marked as a favourite. Downloading an activity card creates a PNG with totals only.
+- **Plan a route** connects waypoints with straight lines. Choose the plan in the outdoor setup after enabling GPS to see the dashed guide. This does not calculate safe paths or provide turn directions. Named plans, like saved GPS traces, stay in local browser storage. Delete a plan with its bin button. Street tiles are optional.
+- Screen-on auto-pause waits for about 12 seconds of stationary GPS readings, then excludes paused time. Move to resume or disable it manually if the signal degrades. Live speed uses recent accepted points. Elevation and estimated ascent require sufficiently accurate altitude readings. Only the ascent total is saved.
+- **Pace colours** is available on paused or saved routes with at least two splits. Colours compare splits within this route. Changes in GPS accuracy, sampling, terrain and stops can affect all estimates.
+
+### Workout insights
+
+Open **Workout → Insights** for logged gym days, consecutive training weeks, primary muscle groups and lift records. A day with one or more saved sets counts as a training day. Colours reflect training recency and do not establish physical readiness. One-rep max estimates use weighted sets of 1–10 reps.
+
+During a session use **Reorder**, choose a rest interval, or adjust an active countdown by 15 seconds. Vibration depends on browser support. Progression prompts consider previous sets and leave restricted and coached plans alone. Subsequent sets always start with empty fields.
 
 ## Apple Health
 

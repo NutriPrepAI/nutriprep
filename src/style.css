@@ -4297,3 +4297,467 @@ dialog.route-screen .route-map {
     margin: 0;
   }
 }
+
+/* Activity and strength insights */
+.weekly-km,
+.activity-bests {
+  margin-top: var(--gap);
+}
+.weekly-km,
+.activity-bests,
+.activity-calendar,
+.muscle-map,
+.best-lifts,
+.rest-tools,
+.activity-image {
+  display: grid;
+  gap: 13px;
+  min-width: 0;
+}
+.weekly-km h2,
+.activity-bests h2,
+.strength-page h2,
+.set-feedback b {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 18px;
+  letter-spacing: -0.4px;
+}
+.weekly-km h2 svg,
+.activity-calendar svg,
+.muscle-map h2 svg {
+  color: #66f5cf;
+}
+.activity-bests h2 svg,
+.best-lifts h2 svg,
+.set-feedback b svg {
+  color: #ffbf54;
+}
+.weekly-km .link,
+.session-order .link {
+  min-height: 36px;
+}
+.weekly-km form {
+  display: grid;
+  gap: 12px;
+}
+.distance-total {
+  font-size: 36px;
+  font-weight: 750;
+  letter-spacing: -1.4px;
+  line-height: 1.05;
+  font-variant-numeric: tabular-nums;
+}
+.distance-total span {
+  color: var(--muted);
+  font-size: 15px;
+  letter-spacing: -0.2px;
+  font-weight: 530;
+}
+.weekly-km progress,
+.rest-tools progress {
+  appearance: none;
+  display: block;
+  width: 100%;
+  height: 8px;
+  accent-color: #53e6c6;
+  border: 0;
+  border-radius: 12px;
+  overflow: hidden;
+  background: #233c50;
+}
+.weekly-km progress::-webkit-progress-bar,
+.rest-tools progress::-webkit-progress-bar {
+  background: #233c50;
+}
+.weekly-km progress::-webkit-progress-value,
+.rest-tools progress::-webkit-progress-value {
+  background: linear-gradient(90deg, #0abafa, #55f1cd);
+  border-radius: 12px;
+}
+.activity-bests .tabs {
+  margin: 0;
+  width: 100%;
+}
+.activity-bests > button {
+  display: grid;
+  width: 100%;
+  grid-template-columns: 1fr auto auto;
+  align-items: center;
+  gap: 8px;
+  text-align: left;
+  font-size: 14px;
+  min-height: 44px;
+  padding-top: 8px;
+}
+.activity-bests > button + button {
+  border-top: 1px solid var(--line);
+}
+.activity-bests > button small {
+  display: block;
+  font-size: 12px;
+  margin-top: 3px;
+}
+.activity-bests > button svg {
+  width: 15px;
+  color: #5ee5cd;
+}
+.activity-bests > button b {
+  font-variant-numeric: tabular-nums;
+}
+.session-filter {
+  margin-top: 12px;
+}
+.gps-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  text-align: center;
+  gap: 3px;
+  font-size: 12px;
+  color: #acbfd1;
+}
+.gps-metrics b {
+  display: block;
+  color: #fff;
+  font-size: 14px;
+  letter-spacing: -0.4px;
+  padding-top: 3px;
+}
+.pace-key {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+  padding: 6px 0;
+}
+.route-screen .pace-key {
+  padding: 6px max(10px, env(safe-area-inset-left)) 0;
+}
+.pace-key button {
+  height: 36px;
+  background: #203d53;
+  padding: 0 10px;
+  color: white;
+  border-radius: 12px;
+  font-weight: 650;
+  font-size: 12px;
+}
+.pace-key button[aria-pressed="true"] {
+  background: #bfeee9;
+  color: #0b393d;
+}
+.pace-key small {
+  font-size: 11px;
+  display: flex;
+  gap: 4px;
+  align-items: center;
+}
+.pace-key i,
+.muscle-map i {
+  display: inline-block;
+  border-radius: 50%;
+  width: 10px;
+  height: 10px;
+  flex: none;
+}
+.pace-key i {
+  background: #007763;
+  border: 1px solid #fff9;
+}
+.pace-key i:nth-child(2) {
+  background: #036bdc;
+}
+.pace-key i:nth-child(3) {
+  background: #ca4300;
+}
+.activity-image {
+  gap: 6px;
+}
+.activity-image small {
+  text-align: center;
+  font-size: 12px;
+}
+.strength-page {
+  align-items: start;
+}
+.strength-page p,
+.best-lifts details {
+  font-size: 14px;
+  color: #afc2d8;
+  line-height: 1.5;
+  margin: 0;
+}
+.streak-days {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 5px;
+  font-size: 13px;
+  text-align: center;
+}
+.streak-days b {
+  font-size: 12px;
+  color: #a5b9d2;
+  padding-block: 4px;
+}
+.streak-days button {
+  border-radius: 10px;
+  padding-block: 8px;
+  background: #192c40;
+  font-weight: 600;
+}
+.streak-days .trained {
+  background: linear-gradient(120deg, #52f0d1, #23c5dc);
+  color: #092439;
+}
+.streak-days [aria-current] {
+  outline: 1.5px solid #73ffe2;
+  outline-offset: 1px;
+}
+.streak-days .future {
+  opacity: 0.5;
+}
+.anatomy {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  align-items: center;
+  padding: 12px 8px;
+  border: 1px solid #294159;
+  background: radial-gradient(ellipse at 40% 30%, #1e364d, #0a1929);
+  border-radius: 15px;
+}
+.anatomy svg {
+  height: auto;
+  width: 100%;
+  max-height: 220px;
+}
+.anatomy small,
+.muscle-line {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding-block: 6px;
+}
+.anatomy small {
+  font-size: 12px;
+}
+.muscle-line {
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+  padding: 12px 0 0;
+}
+.muscle-line small {
+  margin-left: auto;
+  font-size: 12px;
+}
+.lift-best {
+  display: grid;
+  align-items: baseline;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 7px;
+  font-size: 14px;
+  border-bottom: 1px solid var(--line);
+  padding: 5px 0 16px;
+}
+.lift-best strong {
+  font-size: 17px;
+  color: #64eed2;
+}
+.lift-best small {
+  text-align: right;
+  font-size: 12px;
+}
+.best-lifts summary {
+  cursor: pointer;
+  color: #58d9ff;
+}
+.best-lifts p {
+  padding-block: 5px;
+}
+.set-feedback {
+  display: grid;
+  gap: 6px;
+  font-size: 14px;
+  border: 1px solid #265062;
+  background: #0f3040;
+  color: #64efd4;
+  border-radius: 12px;
+  padding: 12px;
+}
+.set-feedback b {
+  color: #ffda83;
+  font-size: 15px;
+}
+.set-feedback small {
+  color: #d6e4ef;
+}
+.rest-tools {
+  border: 1px solid #293f58;
+  border-radius: 14px;
+  padding: 11px;
+  font-size: 13px;
+}
+.rest-tools select {
+  width: auto;
+  min-height: 39px;
+  padding: 0 7px;
+}
+.rest-tools .link {
+  min-height: 34px;
+  font-size: 13px;
+}
+.sort-row {
+  display: grid;
+  gap: 5px;
+  grid-template-columns: 20px 1fr 40px 40px;
+  align-items: center;
+  font-size: 13px;
+  padding-block: 8px;
+  border-bottom: 1px solid var(--line);
+  cursor: grab;
+}
+.sort-row .btn {
+  padding: 0;
+}
+.sort-row > svg {
+  color: #829cb6;
+}
+.sort-row b,
+.lift-best b {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 500px) {
+  .work-nav .tabs {
+    gap: 2px;
+    padding: 4px;
+  }
+  .work-nav .tabs button {
+    padding: 5px 2px;
+    font-size: clamp(11px, 3.22vw, 14px);
+    letter-spacing: -0.25px;
+  }
+  .activity-calendar,
+  .muscle-map,
+  .best-lifts,
+  .weekly-km,
+  .activity-bests {
+    gap: 10px;
+  }
+  .rest-tools .spread {
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .anatomy small {
+    font-size: 11px;
+  }
+}
+.courses {
+  display: grid;
+  gap: 12px;
+}
+.courses h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.courses h2 svg {
+  color: #55cfef;
+}
+.courses .link {
+  font-size: 14px;
+  min-height: 38px;
+}
+.course-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  align-items: center;
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+}
+.course-row button:first-child {
+  display: grid;
+  gap: 4px;
+  flex: 1;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.course-canvas {
+  position: relative;
+  isolation: isolate;
+  border-radius: 16px;
+  overflow: hidden;
+}
+.course-host.leaflet-container,
+.course-host {
+  height: clamp(210px, 38dvh, 420px);
+  background-color: #e7eef0;
+  background-image:
+    linear-gradient(#c9d6e1 1px, transparent 1px),
+    linear-gradient(90deg, #c9d6e1 1px, transparent 1px);
+  background-size: 28px 28px;
+  z-index: 0;
+}
+.course-canvas > a,
+.course-locate {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  font-size: 11px;
+  color: #204879;
+  background: #fff;
+  padding: 4px 8px;
+}
+.course-locate {
+  top: 12px;
+  bottom: auto;
+  right: 12px;
+  height: 44px;
+  width: 44px;
+  border-radius: 14px;
+  box-shadow: 0 1px 8px #1e35572d;
+}
+.course-canvas .leaflet-control-zoom a {
+  color: #1f3455;
+}
+.course-editor .pair button {
+  padding: 5px;
+  font-size: 13px;
+}
+.map-live-row {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 16px;
+  font-size: 13px;
+  color: #70f0da;
+}
+.map-live-row:not(:empty) {
+  padding-top: 10px;
+}
+
+.streak-days button:disabled {
+  opacity: 0.8;
+  cursor: default;
+}
+.streak-days button.future {
+  opacity: 0.5;
+}
+.streak-days button[aria-pressed="true"] {
+  outline: 2px solid white;
+  outline-offset: 1px;
+}
+.day-detail {
+  display: grid;
+  gap: 8px;
+  font-size: 14px;
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+.day-detail span {
+  overflow-wrap: anywhere;
+}
+.day-detail small {
+  flex-shrink: 0;
+}

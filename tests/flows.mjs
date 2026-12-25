@@ -72,6 +72,10 @@ try {
   assert.equal(healthRecord.steps[today], 6450);
   assert.equal(healthRecord.studioWater[previous], undefined);
   await nav("Run/Walk");
+  await click("Set goal");
+  await field("Weekly distance (km)").fill("12.5");
+  await click("Save goal");
+  assert.equal((await record()).settings.weekKm, 12.5);
   await p.locator(".step-bars button").nth(5).click();
   assert.equal(await p.locator(".step-week p b").innerText(), "0");
   await p.locator(".step-bars button").last().click();
@@ -201,6 +205,20 @@ try {
   await click("Start Workout");
   await click("Begin session");
   await field("Weight (kg)").fill("37.5");
+  await field("Rest per set").selectOption("120");
+  await click("Reorder");
+  await p
+    .locator(".sort-row")
+    .first()
+    .getByRole("button", { name: /down$/ })
+    .click();
+  assert.equal((await record()).studioActive.index, 1);
+  await p
+    .locator(".sort-row")
+    .nth(1)
+    .getByRole("button", { name: /up$/ })
+    .click();
+  await click("Done reordering");
   await click("Watch demo");
   await playing();
   await click("Close");
@@ -208,6 +226,10 @@ try {
   await click("Log set");
   assert.equal(await field("Weight (kg)").inputValue(), "");
   assert.equal(await field("Reps").inputValue(), "");
+  await text("Estimated 1RM · 50 kg");
+  await click("Add 15 seconds");
+  assert.ok((await record()).studioActive.restUntil - Date.now() > 120000);
+  await click("Subtract 15 seconds");
   await click("Skip rest");
   await click("Next");
   await click("Previous");
@@ -222,6 +244,24 @@ try {
   const latest = (await record()).studioSessions.at(-1);
   assert.equal(latest.items[0].sets[0].weight, 37.5);
   assert.equal(latest.items[1].name, "Push-up");
+  await click("Insights");
+  await text("Est. 1RM 50 kg");
+  await text("Muscle recovery");
+  await p.locator(".streak-days .trained").last().click();
+  await p.locator(".day-detail").getByText("Push-up").waitFor();
+  for (const width of [320, 390, 1280]) {
+    await p.setViewportSize({ width, height: 844 });
+    assert.ok(
+      await p.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+      "Insights layout " + width,
+    );
+  }
+  await p.setViewportSize({ width: 390, height: 844 });
+  console.log(
+    "PASS lift estimates, rest edits, exercise reordering, weekly distance and training insights",
+  );
   await click("My Plan");
   await click("Change Plan");
   await p

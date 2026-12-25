@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import {
+  Star,
   LocateFixed,
   Maximize,
   Expand,
@@ -13,7 +14,9 @@ import {
 } from "lucide-react";
 import { Button, Modal, useApp } from "./ui";
 import { formatDay, number } from "./model";
-import { clock, paceSplits, walkPace } from "./walk";
+import { ActivityCard } from "./running";
+import { recordsFor } from "./trainingStats";
+import { clock, paceSplits, paceSections, walkPace } from "./walk";
 
 // Coordinates are deliberately kept out of the synced record, exports and
 // crash recovery. Only an explicit choice on Finish writes a local route.
@@ -77,6 +80,39 @@ function projected(route) {
 function RouteViewer({ walk, setStreets }) {
   const [expanded, setExpanded] = useState(false);
   const dialog = useRef(null);
+  const [colour, setColour] = useState(false);
+  const splits =
+    !walk.running && !walk.partial
+      ? paceSplits(walk.seconds, Math.round(walk.metres), walk.kmTimes)
+      : [];
+  const rates = splits.map((r) => r.seconds / r.km);
+  const fast = Math.min(...rates),
+    slow = Math.max(...rates);
+  const colours = rates.map((rate) =>
+    slow - fast < 1
+      ? "#036bdc"
+      : rate < fast + (slow - fast) / 3
+        ? "#007763"
+        : rate < fast + (2 * (slow - fast)) / 3
+          ? "#036bdc"
+          : "#ca4300",
+  );
+  const key = splits.length >= 2 && (
+    <div className="pace-key">
+      <button
+        type="button"
+        aria-pressed={colour}
+        onClick={() => setColour(!colour)}
+      >
+        Pace colours
+      </button>
+      {colour && (
+        <small>
+          <i /> Faster <i /> Steady <i /> Slower
+        </small>
+      )}
+    </div>
+  );
   const trigger = useRef(null);
   const km = walk.metres / 1000;
   useEffect(() => {
@@ -93,6 +129,8 @@ function RouteViewer({ walk, setStreets }) {
   }, [expanded]);
   const map = (
     <MapView
+      guide={walk.guide}
+      colours={colour ? colours : null}
       route={walk.route}
       live={walk.running}
       streets={walk.streets}
@@ -113,6 +151,7 @@ function RouteViewer({ walk, setStreets }) {
           <Expand /> Full screen
         </button>
       </div>
+      {!expanded && key}
       {expanded && (
         <dialog
           ref={dialog}
@@ -127,7 +166,7 @@ function RouteViewer({ walk, setStreets }) {
           <div className="route-top">
             <strong>
               {walk.kind || walk.day || "Route"}
-              {walk.running ? " · Live" : ""}
+              {walk.still ? " · Auto-paused" : walk.running ? " · Live" : ""}
             </strong>
             <button
               type="button"
@@ -138,15 +177,27 @@ function RouteViewer({ walk, setStreets }) {
             </button>
           </div>
           {map}
-          <div className="route-readout">
-            <div>
-              Distance (km)<b>{km.toFixed(2)}</b>
-            </div>
-            <div>
-              Time<b>{clock(walk.seconds)}</b>
-            </div>
-            <div>
-              Avg pace /km<b>{walkPace(walk.seconds, km)}</b>
+          <div>
+            {key}
+            {walk.running && (
+              <div className="map-live-row">
+                {walk.speed != null && (
+                  <span>{walk.speed.toFixed(1)} km/h</span>
+                )}
+                {walk.height != null && <span>{walk.height} m elevation</span>}
+                {walk.guide && <span>┄ Route guide</span>}
+              </div>
+            )}
+            <div className="route-readout">
+              <div>
+                Distance (km)<b>{km.toFixed(2)}</b>
+              </div>
+              <div>
+                Time<b>{clock(walk.seconds)}</b>
+              </div>
+              <div>
+                Avg pace /km<b>{walkPace(walk.seconds, km)}</b>
+              </div>
             </div>
           </div>
         </dialog>
@@ -155,7 +206,7 @@ function RouteViewer({ walk, setStreets }) {
   );
 }
 
-function MapView({ route, live, streets, setStreets }) {
+function MapView({ route, live, streets, setStreets, colours, guide }) {
   const host = useRef(null);
   const [view, setView] = useState(null);
   const [failed, setFailed] = useState(false);
@@ -227,12 +278,13 @@ function MapView({ route, live, streets, setStreets }) {
     const lines = projected(route),
       first = lines[0][0],
       last = lines.at(-1).at(-1);
+    const bounds = guide ? [...lines, ...projected([guide])] : lines;
     const refit = () => {
-      if (follow === "fit") fit(map, lines);
+      if (follow === "fit") fit(map, bounds);
       else if (follow === "follow") map.panTo(last, controls);
     };
     map.on("routeResize", refit);
-    if (follow === "fit") fit(map, lines);
+    if (follow === "fit") fit(map, bounds);
     else if (follow === "follow" || !map.getZoom())
       map.setView(last, 17, controls);
     start.setLatLng(first);
@@ -243,7 +295,20 @@ function MapView({ route, live, streets, setStreets }) {
     return () => {
       map.off("routeResize", refit);
     };
-  }, [route, view, follow]);
+  }, [route, view, follow, guide]);
+  useEffect(() => {
+    if (!guide || !view) return;
+    const layer = view.L.polyline(projected([guide]), {
+      color: "#3659c5",
+      weight: 5,
+      dashArray: "8,10",
+      interactive: false,
+    }).addTo(view.map);
+    layer.bringToBack();
+    return () => {
+      layer.remove();
+    };
+  }, [view, guide]);
   useEffect(() => {
     if (!view || !streets || failed) return;
     const layer = view.L.tileLayer(tiles, {
@@ -259,6 +324,20 @@ function MapView({ route, live, streets, setStreets }) {
       layer.remove();
     };
   }, [view, streets, failed]);
+  useEffect(() => {
+    if (!view || !colours?.length) return;
+    const overlay = view.L.layerGroup().addTo(view.map);
+    for (const segment of paceSections(projected(route), colours)) {
+      view.L.polyline(segment.points, {
+        weight: 6,
+        color: colours[segment.index],
+        interactive: false,
+      }).addTo(overlay);
+    }
+    return () => {
+      overlay.remove();
+    };
+  }, [view, route, colours]);
   function toggle() {
     if (
       !streets &&
@@ -425,6 +504,9 @@ export function ActivitySummary({ walk, setStreets }) {
           <b>{number(walk.steps)}</b>
         </div>
       </div>
+      {Number.isFinite(walk.gain) && (
+        <small>Estimated ascent · {number(walk.gain)} m</small>
+      )}
       {splits.length > 0 && (
         <div className="route-splits">
           <div className="spread">
@@ -454,8 +536,17 @@ export function SavedActivity() {
   const {
     user,
     modal: { record },
+    s,
+    change,
     notify,
   } = useApp();
+  const saved = s.studioWalks.find((r) => r.date === record.date);
+  const best = recordsFor(s.studioWalks, record.day);
+  const awards = [
+    best.longest === saved && saved && "Longest distance",
+    best.fastest?.record === saved && saved && "Fastest kilometre",
+    best.mostSteps === saved && saved && "Most steps",
+  ].filter(Boolean);
   const [route, setRoute] = useState(() => readRoute(user, record.date));
   const [streets, setStreets] = useState(false);
   function remove() {
@@ -475,6 +566,12 @@ export function SavedActivity() {
   return (
     <Modal title={record.day + " summary"}>
       <div className="stack">
+        {!!awards.length && (
+          <div className="set-feedback">
+            <b>Personal best · {record.day}</b>
+            <small>{awards.join(" · ")}</small>
+          </div>
+        )}
         <ActivitySummary
           walk={{
             ...record,
@@ -485,6 +582,21 @@ export function SavedActivity() {
           }}
           setStreets={setStreets}
         />
+        {saved && (
+          <Button
+            aria-pressed={!!saved.favourite}
+            icon={Star}
+            onClick={() =>
+              change((d) => {
+                const entry = d.studioWalks.find((x) => x.date === record.date);
+                if (entry) entry.favourite = !entry.favourite;
+              })
+            }
+          >
+            {saved.favourite ? "Remove from favourites" : "Add to favourites"}
+          </Button>
+        )}
+        <ActivityCard record={record} />
         {route ? (
           <Button icon={Trash2} onClick={remove}>
             Remove route from device

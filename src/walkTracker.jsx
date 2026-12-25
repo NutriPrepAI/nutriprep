@@ -1,3 +1,5 @@
+import { CourseLibrary, plansFor } from "./planner";
+import { RunInsights } from "./running";
 import { GoalShortcut } from "./motivation";
 import { phone, openSteps, recording } from "./phone";
 import { RouteMap, ActivitySummary, keepRoute } from "./routeMap";
@@ -18,6 +20,8 @@ import { useApp, Modal, Button, Field, Message, Tabs } from "./ui";
 import {
   pedometer,
   routeTracker,
+  motionClock,
+  climbMeter,
   dailySteps,
   walkPace,
   clock,
@@ -28,7 +32,18 @@ function totals(w) {
   // Recovery holds only metrics. Exact coordinates and street map consent
   // never enter session storage or the signed-in record.
   const { date, localDate, steps, metres, seconds, outdoor, kind, kmTimes } = w;
-  return { date, localDate, steps, metres, seconds, outdoor, kind, kmTimes };
+  return {
+    date,
+    localDate,
+    steps,
+    metres,
+    seconds,
+    outdoor,
+    kind,
+    kmTimes,
+    gain: w.gain,
+    autoPause: w.autoPause,
+  };
 }
 
 function restore(key) {
@@ -95,7 +110,14 @@ export function useWalk(user) {
     checkpoint(null);
     setWalk(null);
   }
-  function start(outdoor, kind = "Walk", streets = false, locked = false) {
+  function start(
+    outdoor,
+    kind = "Walk",
+    streets = false,
+    locked = false,
+    autoPause = false,
+    guide = null,
+  ) {
     if (active.current || (walk && walk.localDate !== localDay())) return;
     const started = performance.now();
     const base = walk?.seconds || 0;
@@ -112,6 +134,8 @@ export function useWalk(user) {
             outdoor,
             kind,
             streets,
+            autoPause,
+            guide,
             route: [],
             kmTimes: [],
           }),
@@ -122,7 +146,15 @@ export function useWalk(user) {
       motion: "Waiting",
       gps: outdoor ? "Finding signal" : "Off",
     };
-    const track = routeTracker(w);
+    let track = routeTracker(w);
+    const watch = motionClock(
+      w.autoPause && outdoor && !w.locked,
+      () => performance.now(),
+      base,
+    );
+    const climb = climbMeter(w.gain);
+    let lastAltitudeAt;
+    delete w.height;
     let recorder;
     if (outdoor && phone && w.locked) {
       try {
@@ -137,7 +169,7 @@ export function useWalk(user) {
         return;
       }
     }
-    const elapsed = () => base + (performance.now() - started) / 1000;
+    const elapsed = watch.seconds;
     let timer,
       watcher,
       lock,
@@ -210,13 +242,22 @@ export function useWalk(user) {
     const leg = (active.current = {
       locked: w.locked,
       refresh: refreshNative,
+      disableAuto: () => {
+        watch.disable();
+        w.autoPause = false;
+        track = routeTracker(w);
+        refresh();
+      },
       streets: (value) => {
         w.streets = value;
       },
       snapshot: () => ({
         ...w,
         seconds: Math.floor(recorder ? w.seconds : elapsed()),
-        pace: track.pace(Date.now()),
+        pace: watch.paused() ? "—" : track.pace(Date.now()),
+        height: Date.now() - lastAltitudeAt < 20000 ? w.height : undefined,
+        speed: watch.paused() ? 0 : track.speed(Date.now()),
+        still: watch.paused(),
       }),
       stop: () => {
         clearInterval(timer);
@@ -245,7 +286,20 @@ export function useWalk(user) {
             (pos) => {
               const age = Date.now() - pos.timestamp;
               if (!valid() || age > 20000 || age < -1000) return;
+              const state = watch.observe(pos, w.kind === "Run");
+              if (state === "restart") track = routeTracker(w);
+              if (watch.paused()) {
+                refresh();
+                return;
+              }
               const metres = track.fix(pos, elapsed());
+              if (metres != null) {
+                const elevation = climb(pos);
+                if (elevation) {
+                  Object.assign(w, elevation);
+                  lastAltitudeAt = pos.timestamp;
+                }
+              }
               w.gps = metres == null ? "Weak signal" : "Active";
               refresh();
             },
@@ -277,7 +331,14 @@ export function useWalk(user) {
     if (active.current) active.current.streets(value);
     setWalk((current) => current && { ...current, streets: value });
   }
-  return { walk, start, pause, clear, setStreets };
+  return {
+    walk,
+    start,
+    pause,
+    clear,
+    setStreets,
+    disableAuto: () => active.current?.disableAuto(),
+  };
 }
 
 function WalkStats({ walk }) {
@@ -341,7 +402,7 @@ export function StepCard() {
   const {
     s,
     cfg,
-    tracker: { walk, pause, start, setStreets },
+    tracker: { walk, pause, start, setStreets, disableAuto },
     modal,
     open,
     setDate,
@@ -378,7 +439,7 @@ export function StepCard() {
         </button>
         {walk ? (
           <span className={"walk-state" + (walk.running ? " live" : "")}>
-            {walk.running ? "Live" : "Paused"}
+            {walk.running ? (walk.still ? "Auto-paused" : "Live") : "Paused"}
           </span>
         ) : (
           <Button
@@ -402,6 +463,31 @@ export function StepCard() {
             <RouteMap walk={walk} setStreets={setStreets} />
           )}
           <WalkStats walk={walk} />
+          {walk.running && walk.outdoor && (
+            <>
+              <div className="gps-metrics">
+                <span>
+                  Speed
+                  <b>{walk.speed == null ? "—" : walk.speed.toFixed(1)} km/h</b>
+                </span>
+                <span>
+                  Elevation
+                  <b>{walk.height == null ? "—" : walk.height + " m"}</b>
+                </span>
+                <span>
+                  Ascent
+                  <b>{walk.gain == null ? "—" : "+" + walk.gain + " m"}</b>
+                </span>
+              </div>
+              {walk.autoPause && (
+                <button className="link" onClick={disableAuto}>
+                  {walk.still
+                    ? "Timer stopped · Move to resume or disable auto-pause"
+                    : "Disable auto-pause"}
+                </button>
+              )}
+            </>
+          )}
           {walk.running && walk.outdoor && (
             <div className="live-pace spread">
               <b>{walk.kind === "Run" ? "Run" : "Walk"} · Live pace</b>
@@ -474,6 +560,9 @@ export function WalkDialog() {
   const [kind, setKind] = useState(walk?.kind || "Walk");
   const [streets, showStreets] = useState(false);
   const [locked, setLocked] = useState(false);
+  const [autoPause, setAutoPause] = useState(false);
+  const [courses] = useState(() => plansFor(user));
+  const [chosen, choose] = useState("");
   const [keep, setKeep] = useState(false);
   const [steps, setSteps] = useState(walk?.steps || "");
   const [km, setKm] = useState(
@@ -551,6 +640,38 @@ export function WalkDialog() {
               </span>
             </label>
           )}
+          {useGPS && courses.length > 0 && (
+            <label>
+              Route guide
+              <select value={chosen} onChange={(e) => choose(e.target.value)}>
+                <option value="">No guide</option>
+                {courses.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                  </option>
+                ))}
+              </select>
+              <small>
+                Dashed line only. Follow marked paths. No turn directions.
+              </small>
+            </label>
+          )}
+          {useGPS && !locked && (
+            <label className="check street-choice">
+              <input
+                type="checkbox"
+                checked={autoPause}
+                onChange={(e) => setAutoPause(e.target.checked)}
+              />
+              <span>
+                Auto-pause
+                <small>
+                  Pause the timer after about 12 seconds of stillness with a
+                  good GPS signal. Move to resume. Keep the screen on.
+                </small>
+              </span>
+            </label>
+          )}
           {phone && useGPS && (
             <label className="check street-choice">
               <input
@@ -584,7 +705,14 @@ export function WalkDialog() {
             disabled={outdoor && gps.checking}
             className="primary"
             onClick={() => {
-              start(useGPS, kind, useGPS && streets, useGPS && locked);
+              start(
+                useGPS,
+                kind,
+                useGPS && streets,
+                useGPS && locked,
+                useGPS && !locked && autoPause,
+                useGPS ? courses.find((p) => p.id === chosen)?.points : null,
+              );
               go("Run/Walk");
             }}
           >
@@ -772,7 +900,14 @@ export function ActivityPage() {
   const max = Math.max(1, cfg.stepGoal, ...week.map((d) => d.steps));
   const [history, showHistory] = useState(false);
   const sessions = (s.studioWalks || []).slice().reverse();
-  const recent = history ? sessions : sessions.slice(0, 3);
+  const [filter, setFilter] = useState("All");
+  const recent = history
+    ? sessions.filter(
+        (r) =>
+          filter === "All" ||
+          (filter === "Favourites" ? r.favourite : r.day === filter),
+      )
+    : sessions.slice(0, 3);
   return (
     <section className="activity-page" aria-label="Run and walk tracking">
       <div className="spread activity-title">
@@ -809,6 +944,7 @@ export function ActivityPage() {
               </div>
             )}
             <StepCard />
+            {!walk && <RunInsights />}
           </div>
         )}
         <div className="activity-side">
@@ -843,12 +979,27 @@ export function ActivityPage() {
               </div>
             </section>
           )}
+          {!history && !walk && <CourseLibrary />}
           <section className="card recent-activity">
-            <h2>{history ? "All sessions" : "Recent sessions"}</h2>
+            <h2>{history ? "Session history" : "Recent sessions"}</h2>
+            {history && (
+              <label className="session-filter">
+                Show sessions
+                <select
+                  value={filter}
+                  onChange={(e) => setFilter(e.target.value)}
+                >
+                  {["All", "Run", "Walk", "Favourites"].map((f) => (
+                    <option key={f}>{f}</option>
+                  ))}
+                </select>
+              </label>
+            )}
             {!recent.length && (
               <p>
-                Start a walk or run indoors or use GPS outdoors. Saved sessions
-                will appear here.
+                {history && filter !== "All"
+                  ? "No sessions match this filter."
+                  : "Start a walk or run indoors or use GPS outdoors. Saved sessions will appear here."}
               </p>
             )}
             {recent.map((w) => (
@@ -858,7 +1009,10 @@ export function ActivityPage() {
               >
                 <Footprints />
                 <span>
-                  <b>{w.day}</b>
+                  <b>
+                    {w.day}
+                    {w.favourite ? " ★" : ""}
+                  </b>
                   <small>
                     {history
                       ? formatDay(w.localDate, {

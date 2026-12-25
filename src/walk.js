@@ -114,6 +114,13 @@ export function routeTracker(walk) {
       elapsed = activeSeconds;
       return distance(position);
     },
+    speed(now) {
+      const a = samples[0],
+        b = samples.at(-1);
+      if (!b || now - b.timestamp > 15000 || b.timestamp <= a.timestamp)
+        return null;
+      return (3600 * (b.metres - a.metres)) / (b.timestamp - a.timestamp);
+    },
     pace(now) {
       const first = samples[0],
         latest = samples.at(-1);
@@ -187,6 +194,9 @@ export function saveWalk(s, walk, addSteps) {
     minutes: Math.max(1, Math.round(seconds / 60)),
     steps,
     distanceKm: Math.round(metres) / 1000,
+    ...(Number.isFinite(walk.gain) && walk.gain >= 0
+      ? { gain: walk.gain }
+      : {}),
     ...(paceSplits(seconds, Math.round(metres), walk.kmTimes).length
       ? { kmTimes: [...walk.kmTimes] }
       : {}),
@@ -207,4 +217,159 @@ export function widgetReading(hash, today = localDay()) {
     };
   }
   return { count: Number(raw), day: today };
+}
+
+// Ignore noisy or stale fixes. Time between a confirmed stop and renewed
+// movement is removed from session time, independently of manual pauses.
+export function motionClock(enabled, now, initial = 0) {
+  const origin = now();
+  let held,
+    excluded = 0,
+    anchor,
+    lastFix,
+    count = 0;
+  function resume() {
+    if (held != null) excluded += now() - held;
+    held = undefined;
+    anchor = undefined;
+    count = 0;
+  }
+  return {
+    seconds: () => initial + ((held ?? now()) - origin - excluded) / 1000,
+    paused: () => held != null,
+    disable() {
+      enabled = false;
+      resume();
+    },
+    observe({ coords: c, timestamp }, run) {
+      if (
+        !enabled ||
+        ![c.latitude, c.longitude, c.accuracy, timestamp].every(
+          Number.isFinite,
+        ) ||
+        Math.abs(c.latitude) > 90 ||
+        Math.abs(c.longitude) > 180 ||
+        c.accuracy < 0 ||
+        c.accuracy > 12 ||
+        timestamp <= lastFix
+      )
+        return;
+      const gap = timestamp - lastFix;
+      lastFix = timestamp;
+      if (!anchor || (gap > 20000 && held == null)) {
+        anchor = { latitude: c.latitude, longitude: c.longitude, timestamp };
+        count = 1;
+        return;
+      }
+      const distance = metres(anchor, c);
+      const age = (timestamp - anchor.timestamp) / 1000;
+      if (distance > (run ? 10 : 4) * age + 12) return;
+      const speed = Number.isFinite(c.speed) && c.speed >= 0 ? c.speed : null;
+      if (
+        distance >= Math.max(6, c.accuracy) ||
+        (speed != null && speed >= 0.9)
+      ) {
+        const restart = held != null;
+        resume();
+        anchor = { latitude: c.latitude, longitude: c.longitude, timestamp };
+        count = 1;
+        return restart ? "restart" : "moving";
+      }
+      if (held != null) return "hold";
+      if (
+        ++count >= 3 &&
+        age >= 12 &&
+        distance < 4 &&
+        (speed == null || speed < 0.35)
+      ) {
+        held = now();
+        return "hold";
+      }
+    },
+  };
+}
+
+// Use a median and a vertical dead band to suppress small GPS height changes.
+// Only aggregate ascent may enter a saved activity.
+export function climbMeter(initial) {
+  let base,
+    values = [],
+    gain = initial ?? 0,
+    last;
+  return ({ coords, timestamp }) => {
+    const { altitude: h, altitudeAccuracy: a } = coords;
+    if (
+      ![h, a, timestamp].every(Number.isFinite) ||
+      a < 0 ||
+      a > 10 ||
+      h < -500 ||
+      h > 9000 ||
+      timestamp <= last
+    )
+      return;
+    if (timestamp - last > 60000) {
+      base = undefined;
+      values = [];
+    }
+    last = timestamp;
+    values.push(h);
+    if (values.length < 3) return;
+    if (values.length > 3) values.shift();
+    const height = [...values].sort((x, y) => x - y)[1];
+    if (base == null || Math.abs(height - base) > 60) base = height;
+    if (Math.abs(height - base) >= Math.max(4, a)) {
+      gain += Math.max(0, height - base);
+      base = height;
+    }
+    return { height: Math.round(height), gain: Math.round(gain) };
+  };
+}
+
+// Split at kilometre boundaries for the pace layer, respecting GPS gaps.
+export function paceSections(lines, splits) {
+  const result = [];
+  let covered = 0;
+  for (const line of lines) {
+    let section;
+    for (let i = 1; i < line.length; i++) {
+      const [y, x] = line[i - 1],
+        [lat, lon] = line[i];
+      const length = metres(
+        { latitude: y, longitude: x },
+        { latitude: lat, longitude: lon },
+      );
+      if (!length) continue;
+      let used = 0;
+      while (length - used > 0.00001) {
+        const k = Math.floor(covered / 1000);
+        if (!splits[k]) return result;
+        const boundary = (k + 1) * 1000;
+        const part = Math.min(length - used, boundary - covered);
+        const at = (d) => [
+          y + ((lat - y) * d) / length,
+          x + ((lon - x) * d) / length,
+        ];
+        if (!section || section.index !== k) {
+          section = { index: k, points: [at(used)] };
+          result.push(section);
+        }
+        used += part;
+        covered += part;
+        section.points.push(at(used));
+      }
+    }
+  }
+  return result;
+}
+
+export function courseLength(points) {
+  let length = 0;
+  for (let i = 1; i < points.length; i++) {
+    const [latitude, longitude] = points[i - 1];
+    length += metres(
+      { latitude, longitude },
+      { latitude: points[i][0], longitude: points[i][1] },
+    );
+  }
+  return length / 1000;
 }

@@ -155,6 +155,8 @@ export function backup(raw) {
       (w) =>
         !w ||
         w.source !== "NutriPrep" ||
+        (w.gain != null && (!Number.isFinite(w.gain) || w.gain < 0)) ||
+        (w.favourite != null && typeof w.favourite !== "boolean") ||
         !["Walk", "Run"].includes(w.day) ||
         (w.kmTimes != null &&
           (!Array.isArray(w.kmTimes) ||
