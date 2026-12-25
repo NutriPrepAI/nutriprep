@@ -114,7 +114,7 @@ export function useWalk(user) {
     outdoor,
     kind = "Walk",
     streets = false,
-    locked = false,
+    locked = walk?.locked ?? false,
     autoPause = false,
     guide = null,
   ) {
@@ -139,13 +139,15 @@ export function useWalk(user) {
             route: [],
             kmTimes: [],
           }),
-      locked: !!(outdoor && phone && (walk?.locked ?? locked)),
+      locked: !!(outdoor && phone && locked),
+      recorderReady: false,
       reason: "",
       running: true,
       awake: false,
       motion: "Waiting",
       gps: outdoor ? "Finding signal" : "Off",
     };
+    if (w.locked) w.autoPause = false;
     let track = routeTracker(w);
     const watch = motionClock(
       w.autoPause && outdoor && !w.locked,
@@ -180,11 +182,12 @@ export function useWalk(user) {
       if (!recorder || !valid() || document.hidden) return;
       try {
         const state = recorder();
+        w.recorderReady = state === "tracking";
         if (state === "paused") return pause("Recording paused on your phone.");
         if (state === "error") {
           w.locked = false;
           return pause(
-            "Locked-screen tracking needs precise location and notifications. Resume with the screen on or start again after allowing access.",
+            "Check precise location, GPS and notifications. Allow access in Android settings before trying locked-screen recording again.",
           );
         }
         refresh();
@@ -503,17 +506,39 @@ export function StepCard() {
                 {walk.outdoor && "　 GPS · " + walk.gps}
               </small>
               <small>
-                {!walk.locked &&
-                  (walk.awake ? "Screen kept awake. " : "Keep the screen on. ")}
-                {["No signal", "Denied", "Unavailable"].includes(walk.motion)
-                  ? "Steps aren’t being counted. You can enter them when you finish."
-                  : walk.locked
-                    ? "Recording continues when you lock your screen."
-                    : "Step counts are estimates."}
+                {walk.locked
+                  ? walk.recorderReady
+                    ? "Recording continues when you lock your screen. "
+                    : "Keep NutriPrep open until the recording notification appears. "
+                  : walk.awake
+                    ? "Screen kept awake. "
+                    : "Keep the screen on. "}
+                {(!walk.locked || walk.recorderReady) &&
+                  (["No signal", "Denied", "Unavailable"].includes(walk.motion)
+                    ? "Steps aren’t being counted. You can enter them when you finish."
+                    : !walk.locked && "Step counts are estimates.")}
               </small>
             </>
           )}
           {walk.reason && <small>{walk.reason}</small>}
+          {phone &&
+            walk.outdoor &&
+            !walk.running &&
+            !walk.locked &&
+            walk.localDate === today && (
+              <>
+                <small>
+                  Keep GPS recording until you pause or finish. Wait for the
+                  Android notification before locking. Auto-pause will be off.
+                </small>
+                <Button
+                  icon={Smartphone}
+                  onClick={() => start(true, walk.kind, walk.streets, true)}
+                >
+                  Resume with screen locked
+                </Button>
+              </>
+            )}
           <div className="pair">
             {walk.running ? (
               <Button icon={Pause} onClick={() => pause()}>
@@ -624,6 +649,23 @@ export function WalkDialog() {
             </p>
           </div>
           {outdoor && <GpsAccess gps={gps} />}
+          {phone && useGPS && (
+            <label className="check street-choice">
+              <input
+                type="checkbox"
+                checked={locked}
+                onChange={(e) => setLocked(e.target.checked)}
+              />
+              <span>
+                Track with screen locked
+                <small>
+                  Keep GPS active during this {name} until you pause or finish.
+                  You can pause from the recording notification. This uses more
+                  battery.
+                </small>
+              </span>
+            </label>
+          )}
           {useGPS && (
             <label className="check street-choice">
               <input
@@ -672,27 +714,11 @@ export function WalkDialog() {
               </span>
             </label>
           )}
-          {phone && useGPS && (
-            <label className="check street-choice">
-              <input
-                type="checkbox"
-                checked={locked}
-                onChange={(e) => setLocked(e.target.checked)}
-              />
-              <span>
-                Track with screen locked
-                <small>
-                  Keep GPS active during this {name} until you pause or finish.
-                  You can pause from the recording notification. This uses more
-                  battery.
-                </small>
-              </span>
-            </label>
-          )}
           {useGPS && locked ? (
             <small>
-              Start before locking your phone. Leave the app installed and
-              running. Force quitting interrupts recording.
+              Start with the app open. Wait for the recording notification
+              before locking. Removing NutriPrep from recent apps stops
+              recording.
             </small>
           ) : (
             <small>

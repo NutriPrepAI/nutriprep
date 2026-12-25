@@ -59,7 +59,7 @@ export async function verifyRoutes(browser, address) {
         if (android) {
           window.NP_NATIVE = "android";
           window.frame = {
-            state: "tracking",
+            state: "starting",
             sensor: true,
             points: [],
             seconds: 0,
@@ -109,6 +109,12 @@ export async function verifyRoutes(browser, address) {
       }
       await click("Start run");
       if (android) {
+        await p.getByText(/Keep NutriPrep open until/).waitFor();
+        assert.equal(await p.getByText(/Recording continues when/).count(), 0);
+        await p.evaluate(() => {
+          window.frame.state = "tracking";
+        });
+        await p.getByText(/Recording continues when/).waitFor();
         await p.evaluate(() => {
           window.visible(false);
           window.advance(20000);
@@ -133,6 +139,49 @@ export async function verifyRoutes(browser, address) {
         await click("Finish run");
         assert.equal(await p.getByLabel("Distance (km)").inputValue(), "0.067");
         assert.equal(await p.getByLabel("Run steps").inputValue(), "41");
+        await click("Save run");
+        await click("Walk / Run");
+        await p.getByLabel(/Auto-pause/).check();
+        await click("Start counting");
+        await p.evaluate(() => {
+          window.advance(9000);
+          window.visible(false);
+          window.visible(true);
+          Object.assign(window.frame, {
+            state: "tracking",
+            seconds: 0,
+            steps: 0,
+          });
+        });
+        await p.getByText("Paused", { exact: true }).waitFor();
+        await click("Resume with screen locked");
+        await p.getByText(/Recording continues when/).waitFor();
+        assert.equal(await p.getByText("Disable auto-pause").count(), 0);
+        await p.evaluate(() => {
+          window.visible(false);
+          window.advance(30000);
+          Object.assign(window.frame, {
+            seconds: 30,
+            steps: 38,
+            points: [
+              [0, 78.143456, 4, Date.now() - 30000, 0],
+              [0, 78.143756, 4, Date.now(), 30],
+            ],
+          });
+          window.visible(true);
+        });
+        await p.getByText("+38 this walk").waitFor();
+        await click("Finish walk");
+        await click("Save walk");
+        const walk = await p.evaluate(() =>
+          JSON.parse(
+            localStorage.getItem("nutriprep:studio:sample:v23"),
+          ).studioWalks.at(-1),
+        );
+        assert.equal(walk.seconds, 39);
+        assert.equal(walk.steps, 38);
+        assert.equal(walk.distanceKm, 0.033);
+        assert.equal(await p.evaluate(() => window.recording), false);
         continue;
       }
       await p.evaluate(() => {

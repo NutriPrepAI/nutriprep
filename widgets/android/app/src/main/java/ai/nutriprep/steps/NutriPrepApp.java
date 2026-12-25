@@ -49,7 +49,7 @@ public final class NutriPrepApp extends Activity {
         root.addView(web,ViewGroup.LayoutParams.MATCH_PARENT,ViewGroup.LayoutParams.MATCH_PARENT);
         setContentView(root);
         WebSettings settings = web.getSettings();
-        settings.setUserAgentString(settings.getUserAgentString()+" NutriPrep/1.3 (+https://nutriprepai.github.io/nutriprep/)");
+        settings.setUserAgentString(settings.getUserAgentString()+" NutriPrep/1.3.1 (+https://nutriprepai.github.io/nutriprep/)");
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
         settings.setGeolocationEnabled(true);
