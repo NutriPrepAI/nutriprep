@@ -1,3 +1,5 @@
+import { ProgressionPrompt } from "./progression";
+import { nextTarget } from "./trainingStats";
 import { StrengthPage, RestTools, SessionOrder, SetFeedback } from "./strength";
 import { TrainerLink } from "./motivation";
 import { useState, useEffect } from "react";
@@ -570,7 +572,7 @@ export function Workout() {
               <Row
                 key={i}
                 image={picture(x)}
-                sub={targets(x, s)}
+                sub={<PlanTarget x={x} p={p} />}
                 right={exercisePoster(x.name) && <DemoIcon />}
                 onClick={() => open({ id: "exercise", x })}
               >
@@ -904,6 +906,104 @@ function EditExercises({ day }) {
     </Modal>
   );
 }
+function SetEntry({ x, a, last, edit, tick }) {
+  const { s } = useApp();
+  const first = x.sets.length === 0;
+  const cycling = x.name === "Cycling";
+  const target = first ? nextTarget(s, x, a) : null;
+  const defaultReps = target
+    ? Math.min(target.cap, Math.max(10, target.floor))
+    : 10;
+  const [weight, setWeight] = useState(first ? (last?.weight ?? 0) : "");
+  const [reps, setReps] = useState(
+    !first
+      ? ""
+      : cycling
+        ? last?.unit === "min"
+          ? last.reps
+          : 3
+        : (x.suggested ?? last?.reps ?? (x.light ? 6 : defaultReps)),
+  );
+  const [choice, choose] = useState(null);
+  function apply(kg, count, action) {
+    setWeight(kg);
+    setReps(count);
+    choose(action);
+  }
+  function save(e) {
+    e.preventDefault();
+    edit((rec) => {
+      rec.items[rec.index].sets.push({
+        weight: cycling ? 0 : +weight,
+        reps: +reps,
+        unit: unitFor(x.name),
+      });
+      rec.restUntil = Date.now() + (rec.restSeconds ?? x.rest ?? 90) * 1000;
+    });
+    tick(Date.now());
+  }
+  return (
+    <>
+      {target && (
+        <ProgressionPrompt target={target} apply={apply} choice={choice} />
+      )}
+      <form onSubmit={save}>
+        <div className={cycling ? "" : "pair"}>
+          {!cycling && (
+            <Field
+              label="Weight (kg)"
+              name="weight"
+              type="number"
+              required
+              value={weight}
+              onChange={(e) => {
+                setWeight(e.target.value);
+                choose(null);
+              }}
+              min="0"
+              max="1000"
+              step="any"
+            />
+          )}
+          <Field
+            label={
+              cycling ? "Minutes" : x.name === "Plank" ? "Seconds" : "Reps"
+            }
+            name="reps"
+            required
+            type="number"
+            value={reps}
+            onChange={(e) => {
+              setReps(e.target.value);
+              choose(null);
+            }}
+            min="1"
+            max="3600"
+          />
+        </div>
+        <Button type="submit" className="primary" icon={Plus}>
+          Log set
+        </Button>
+      </form>
+    </>
+  );
+}
+
+function PlanTarget({ x, p }) {
+  const { s } = useApp();
+  const target = nextTarget(s, x, p);
+  return (
+    <>
+      {targets(x, s)}
+      {target?.stage === "raise" && (
+        <span className="plan-raise">
+          Try {target.load} kg × {target.reps} reps
+        </span>
+      )}
+    </>
+  );
+}
+
 function Session({ a, pause }) {
   const { s, change, open } = useApp(),
     x = a.items[a.index],
@@ -938,7 +1038,7 @@ function Session({ a, pause }) {
   }, [left, a.restUntil]);
   const edit = (fn) => change((d) => fn(active(d)));
   const last = x.light ? null : prev?.sets.at(-1);
-  const cycling = x.name === "Cycling";
+
   const profile = preferences(s);
   const outdated =
     profile.enabled &&
@@ -996,65 +1096,15 @@ function Session({ a, pause }) {
               Previous session ·{" "}
               {prev ? prev.sets.map(setLabel).join(", ") : "No previous sets"}
             </small>
-            <SetFeedback x={x} a={a} />
-            <form
+            <SetFeedback x={x} />
+            <SetEntry
               key={x.name + "-" + x.sets.length}
-              onSubmit={(e) => {
-                e.preventDefault();
-                const fields = Object.fromEntries(new FormData(e.target));
-                edit((rec) => {
-                  rec.items[rec.index].sets.push({
-                    weight: cycling ? 0 : +fields.weight,
-                    reps: +fields.reps,
-                    unit: unitFor(x.name),
-                  });
-                  rec.restUntil =
-                    Date.now() + (rec.restSeconds ?? x.rest ?? 90) * 1000;
-                });
-                tick(Date.now());
-              }}
-            >
-              <div className={cycling ? "" : "pair"}>
-                {!cycling && (
-                  <Field
-                    label="Weight (kg)"
-                    name="weight"
-                    type="number"
-                    required
-                    defaultValue={x.sets.length ? "" : (last?.weight ?? 0)}
-                    min="0"
-                    max="1000"
-                    step="any"
-                  />
-                )}
-                <Field
-                  label={
-                    cycling
-                      ? "Minutes"
-                      : x.name === "Plank"
-                        ? "Seconds"
-                        : "Reps"
-                  }
-                  name="reps"
-                  required
-                  type="number"
-                  defaultValue={
-                    x.sets.length
-                      ? ""
-                      : cycling
-                        ? last?.unit === "min"
-                          ? last.reps
-                          : 3
-                        : (x.suggested ?? last?.reps ?? (x.light ? 6 : 10))
-                  }
-                  min="1"
-                  max="3600"
-                />
-              </div>
-              <Button type="submit" className="primary" icon={Plus}>
-                Log set
-              </Button>
-            </form>
+              x={x}
+              a={a}
+              last={last}
+              edit={edit}
+              tick={tick}
+            />
           </>
         )}
         <RestTools a={a} x={x} edit={edit} left={left} />
@@ -1210,6 +1260,7 @@ export function WorkoutDialog() {
                   localDate: localDay(),
                   day: p.focus,
                   adjusted: !!p.adjusted,
+                  ...(p.coached ? { phase: p.phase } : {}),
                   items: p.items.map((it) => ({ ...it, sets: [] })),
                   index: 0,
                 };

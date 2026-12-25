@@ -1,3 +1,4 @@
+import { ProgressionOverview } from "./progression";
 import { useMemo, useState } from "react";
 import {
   Trophy,
@@ -10,12 +11,7 @@ import {
 } from "lucide-react";
 import { useApp, Button, Row } from "./ui";
 import { localDay, delta, formatDay, weekday, days, sessionDay } from "./model";
-import {
-  trainingStats,
-  estimate,
-  nextTarget,
-  reorderSession,
-} from "./trainingStats";
+import { trainingStats, estimate, reorderSession } from "./trainingStats";
 
 const regions = {
   Chest: "M49 46 Q39 40 29 45 L26 57 Q29 66 48 62Z",
@@ -93,6 +89,7 @@ export function StrengthPage() {
   return (
     <div className="columns strength-page">
       <div className="stack">
+        <ProgressionOverview />
         <section className="card activity-calendar">
           <h2>
             <CalendarDays /> Training weeks
@@ -244,11 +241,10 @@ export function StrengthPage() {
   );
 }
 
-export function SetFeedback({ x, a }) {
+export function SetFeedback({ x }) {
   const { s } = useApp();
   const stats = useMemo(() => trainingStats(s), [s]);
   const previous = stats.lifts.get(x.name);
-  const tip = nextTarget(s, x, a);
   const last = x.sets.at(-1);
   const best = last && estimate(last, x.name);
   const heavy =
@@ -259,7 +255,7 @@ export function SetFeedback({ x, a }) {
     heavy &&
     +last.weight > previous.max &&
     x.sets.slice(0, -1).every((set) => set.weight < last.weight);
-  if (!tip && !best && !pr) return null;
+  if (!best && !pr) return null;
   return (
     <div className="set-feedback" role="status">
       {pr && (
@@ -268,7 +264,6 @@ export function SetFeedback({ x, a }) {
         </b>
       )}
       {best != null && <span>Estimated 1RM · {best} kg</span>}
-      {tip && <small>{tip}</small>}
     </div>
   );
 }

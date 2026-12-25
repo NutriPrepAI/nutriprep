@@ -4761,3 +4761,154 @@ dialog.route-screen .route-map {
 .day-detail small {
   flex-shrink: 0;
 }
+
+/* Show load and rep choices before the first set. */
+.load-prompt,
+.overload-overview {
+  display: grid;
+  gap: 10px;
+}
+.load-prompt {
+  background: #10263b;
+  border-radius: 16px;
+  padding: 15px;
+  border: 1px solid #245071;
+}
+.load-prompt.raise {
+  background: linear-gradient(125deg, #103733, #0b2331 90%);
+  border-color: #227268;
+}
+.load-title,
+.load-prompt small[role="status"] {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.load-title,
+.plan-raise {
+  color: #72d9ff;
+  font-weight: 650;
+  font-size: 13px;
+}
+.load-title svg {
+  width: 18px;
+  height: 18px;
+}
+.raise .load-title,
+.plan-raise,
+.overload-overview h2 svg {
+  color: #68eed2;
+}
+.plan-raise {
+  display: block;
+  margin-top: 3px;
+}
+.load-prompt strong {
+  font-size: 19px;
+}
+.load-prompt p {
+  color: #c3d4e4;
+  font-size: 14px;
+  line-height: 1.45;
+}
+.load-prompt .weight-step {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  flex-wrap: wrap;
+  font-size: 15px;
+  color: #cde0e6;
+}
+.weight-step b,
+.rep-aim {
+  font-size: 23px;
+  font-weight: 720;
+  letter-spacing: -0.5px;
+  font-variant-numeric: tabular-nums;
+  color: #7df8dd;
+}
+.weight-step svg {
+  width: 18px;
+  color: #7df8dd;
+}
+.load-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.load-buttons .btn {
+  flex: 1 1 auto;
+  padding: 8px 10px;
+  font-size: 14px;
+  min-height: 44px;
+}
+.load-buttons .btn.try-set {
+  background: #60edd1;
+  border-color: #60edd1;
+  color: #092c2c;
+}
+.load-buttons .btn[aria-pressed="true"] {
+  outline: 2px solid white;
+  outline-offset: 2px;
+}
+.load-prompt small[role="status"] {
+  color: #b8d0da;
+  font-size: 12px;
+}
+.load-prompt small[role="status"] svg {
+  width: 16px;
+  flex: none;
+  color: #6bffde;
+}
+.load-prompt details {
+  border-top: 1px solid #ffffff1f;
+  padding-top: 9px;
+}
+.load-prompt summary {
+  font-size: 13px;
+  color: #a2dfff;
+  font-weight: 620;
+}
+.load-prompt details p,
+.load-prompt details label {
+  margin-top: 10px;
+  font-size: 13px;
+}
+.overload-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 9px;
+  font-size: 14px;
+  align-items: center;
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+}
+.overload-row small {
+  font-size: 12px;
+  margin-top: 4px;
+}
+.overload-row > div:last-child {
+  text-align: right;
+}
+.overload-row > div:last-child b {
+  color: #64eed2;
+}
+@media (max-width: 380px) {
+  .load-prompt {
+    padding: 12px;
+  }
+  .load-prompt .weight-step {
+    gap: 5px;
+    font-size: 13px;
+  }
+  .weight-step b {
+    font-size: 19px;
+  }
+  .load-buttons .btn {
+    font-size: 13px;
+    padding-inline: 7px;
+  }
+  .overload-row {
+    font-size: 13px;
+  }
+}

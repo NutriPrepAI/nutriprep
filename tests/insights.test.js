@@ -151,7 +151,7 @@ test("Record estimates, muscle map, coaching guard and weekly streak", () => {
   assert.equal(estimate({ weight: 40, reps: 6 }, "Press"), 48);
   assert.equal(estimate({ weight: 40, reps: 6 }, "Plank"), null);
   assert.equal(estimate({ weight: 40, reps: 1 }, "Press"), 40);
-  assert.match(nextTarget(s, item, {}), /twice/);
+  assert.equal(nextTarget(s, item, {}).stage, "raise");
   assert.equal(nextTarget(s, item, { adjusted: true }), null);
   s.settings.conditions = ["Injury"];
   assert.equal(nextTarget(s, item, {}), null);

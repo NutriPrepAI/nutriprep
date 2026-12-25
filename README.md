@@ -98,7 +98,11 @@ See [phone setup](widgets/README.md) for Android background recording and widget
 
 Open **Workout → Insights** for logged gym days, consecutive training weeks, primary muscle groups and lift records. A day with one or more saved sets counts as a training day. Colours reflect training recency and do not establish physical readiness. One-rep max estimates use weighted sets of 1–10 reps.
 
-During a session use **Reorder**, choose a rest interval, or adjust an active countdown by 15 seconds. Vibration depends on browser support. Progression prompts consider previous sets and leave restricted and coached plans alone. Subsequent sets always start with empty fields.
+During a session use **Reorder**, choose a rest interval, or adjust an active countdown by 15 seconds. Vibration depends on browser support.
+
+**Workout → Insights → Progressive overload** shows the next step for each eligible lift in your plan. Build reps first. When you reach the top of your rep range on every planned set at the same weight in two consecutive workouts for that lift, **My Plan** shows a new weight to try. For example, after two workouts of 3 sets of 12 at 40 kg, you can try 42 kg for 8 reps if both workouts felt comfortable.
+
+Before your first set, tap **Try** or **Keep** to fill in the weight and reps. When several increases fit within 5%, **Adjust the increase** lets you pick a smaller step for your equipment. Edit the numbers to match what you did and tap **Log set**. Subsequent sets start with empty fields. Restricted and lighter sessions skip increases. Active coaching plans offer increases only during the Build phase.
 
 ## Apple Health
 

@@ -1,3 +1,4 @@
+import { verifyProgression } from "./progression.mjs";
 import { verifyRoutes } from "./routes.mjs";
 import { verifyPreviousMeals } from "./previousMeals.mjs";
 import { verifyInstall } from "./install.mjs";
@@ -24,6 +25,7 @@ try {
     }),
   ]);
   browser = await chromium.launch({ executablePath });
+  await verifyProgression(browser, address);
   await verifyPreviousMeals(browser, address);
   await verifyWalk(browser, address);
   await verifyRoutes(browser, address);
