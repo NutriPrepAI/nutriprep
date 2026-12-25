@@ -4912,3 +4912,80 @@ dialog.route-screen .route-map {
     font-size: 13px;
   }
 }
+
+.routine-choice .tabs {
+  margin: 6px 0 0;
+  width: 100%;
+}
+.routine-choice .tabs button {
+  font-size: 13px;
+  padding: 5px;
+}
+.guided-info {
+  padding: 11px 0 0;
+  border-top: 1px solid #214458;
+}
+.guided-info summary {
+  list-style: none;
+}
+.guided-info summary::-webkit-details-marker {
+  display: none;
+}
+.guided-info summary > span {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+}
+.guided-info summary img {
+  width: 58px;
+  height: 52px;
+  border-radius: 10px;
+  object-fit: cover;
+}
+.guided-info summary svg {
+  flex: none;
+  width: 17px;
+  color: var(--accent);
+}
+.guided-info[open] summary svg {
+  transform: rotate(90deg);
+}
+.guided-info summary small {
+  margin-top: 4px;
+  font-size: 12px;
+  color: #7fdbfe;
+}
+.guided-info .exercise-steps {
+  margin: 12px 0 7px;
+}
+.guided-pick {
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: #0d2235;
+}
+.guided-pick .guided-info {
+  border: 0;
+  padding: 0;
+}
+.guided-pick .check {
+  margin-top: 12px;
+  padding: 8px 0;
+  color: #9ae7ff;
+}
+.guided-pick:has(:checked) {
+  border-color: #26c4ff;
+}
+.guide-poster {
+  border-radius: 14px;
+  width: 100%;
+  max-height: 220px;
+  object-fit: contain;
+  background: #081b31;
+}
+.guided-note {
+  color: #9ae7ff;
+  font-size: 14px;
+  margin-bottom: 14px;
+}

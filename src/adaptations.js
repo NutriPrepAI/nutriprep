@@ -1,3 +1,5 @@
+import { gentleGuide, guidedOptions } from "./gentle.js";
+
 // Rules for light activity options. No diagnosis or inference from free-text notes.
 // An exercise must be explicitly listed here before it can appear in an adjusted plan.
 export const regions = {
@@ -165,7 +167,7 @@ export function lightExercise(x) {
 export function tailoredPool(s, library, profile = preferences(s)) {
   if (!profile.enabled || profile.needsReview) return [];
   const equipment = s.trainingPrefs?.equipment;
-  return library
+  const standard = library
     .filter((x) => {
       const tags = options.get(x.name);
       return (
@@ -175,46 +177,91 @@ export function tailoredPool(s, library, profile = preferences(s)) {
       );
     })
     .map(lightExercise);
+  if (equipment?.length && !equipment.includes("Bodyweight")) return standard;
+  return [...guidedOptions(profile), ...standard];
 }
 
-export function adjustedPlan(s, profile, library, focus, groups, original) {
+export function withYogaDay(prefs, day, yoga) {
+  const days = (Array.isArray(prefs.yogaDays) ? prefs.yogaDays : []).filter(
+    (d) => d !== day,
+  );
+  if (yoga) days.push(day);
+  return { ...prefs, yogaDays: days };
+}
+
+export function adjustedPlan(
+  s,
+  profile,
+  library,
+  focus,
+  groups,
+  original,
+  day,
+) {
   const pool = tailoredPool(s, library, profile);
+  const yoga = pool.filter((x) => x.group === "Chair yoga");
+  const standard = pool.filter((x) => !x.gentle);
   const items = [];
   const add = (x) => {
     if (x && !items.some((item) => item.group === x.group)) items.push(x);
   };
-  const byName = (name) => pool.find((x) => x.name === name);
+  const byName = (name) => standard.find((x) => x.name === name);
   const aerobic = profile.flags.has("aerobic") || profile.flags.has("pressure");
   if (aerobic) add(byName("Cycling"));
-  // Include both parts of a pair before adding secondary muscles or variations.
+
+  // Keep the requested split. Offer a guided movement only for a relevant
+  // part of the day, even when the user's saved exercise has been ruled out.
+  const targets = new Set([...groups, ...original.map((x) => x.group)]);
+  for (const x of pool) {
+    const guide = gentleGuide(x);
+    if (guide?.matches?.some((g) => targets.has(g))) add(x);
+  }
   if (focus.includes(" & ")) {
     for (const name of focus.split(" & ")) {
       const group = groups.find((g) => g.toLowerCase() === name.toLowerCase());
-      if (group) add(pool.find((x) => x.group === group));
+      if (group) add(standard.find((x) => x.group === group));
     }
   }
   for (const x of original) add(byName(x.name));
-  for (const g of groups) add(pool.find((x) => x.group === g));
-  const alternative =
-    items.length === 0 || items.every((x) => x.group === "Cardio");
-  if (alternative) for (const x of pool) add(x);
-  const selected = items.slice(
-    0,
-    profile.flags.has("pressure") || profile.flags.has("joint") ? 3 : 4,
-  );
+  for (const g of groups) add(standard.find((x) => x.group === g));
+
+  const onlyCardio =
+    items.length > 0 && items.every((x) => x.group === "Cardio");
+  const yogaOnly = yoga.length > 0 && !items.length;
+  const chairYoga =
+    yogaOnly ||
+    (yoga.length > 0 &&
+      Array.isArray(s.trainingPrefs?.yogaDays) &&
+      s.trainingPrefs.yogaDays.includes(day));
+  const selected = chairYoga
+    ? yoga
+    : items.slice(
+        0,
+        profile.flags.has("pressure") || profile.flags.has("joint") ? 3 : 4,
+      );
+  const bodyweightOff = !profile.needsReview && !yoga.length;
   const reason = profile.needsReview
     ? "An individual plan is needed. Ask your clinician which movements, loads and ranges to use before training."
     : !selected.length
-      ? "No exercises match these limits and your equipment. Keep your restrictions in place and ask your clinician about alternatives."
-      : alternative
-        ? "These alternatives work other areas. Allow a rest day between strength sessions for the same muscles."
-        : "Use light resistance and a comfortable range. Stop if symptoms appear or worsen.";
+      ? "No exercises for this day match your limits and equipment. Keep your restrictions in place."
+      : yogaOnly
+        ? "No strength movements match this day. If cleared, you can try chair yoga or rest."
+        : chairYoga
+          ? "Use a stable chair with a back. Breathe naturally and skip any uncomfortable position."
+          : onlyCardio
+            ? "Strength work is paused for this day. Only easy cycling matches your limits."
+            : selected.some((x) => x.gentle)
+              ? "Choose only movements your clinician has cleared. Stay in a pain-free range and stop if symptoms change."
+              : "Use light resistance and a comfortable range. Stop if symptoms appear or worsen.";
   return {
-    focus: alternative && selected.length ? "Alternatives" : focus,
+    focus,
     scheduled: focus,
     items: selected,
     adjusted: true,
     blocked: !selected.length,
+    chairYoga,
+    canChooseYoga: yoga.length > 0 && !yogaOnly,
+    bodyweightOff,
     reason,
     guidance: profile.guidance,
     omitted: original

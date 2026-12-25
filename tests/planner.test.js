@@ -10,6 +10,7 @@ import {
   musclePairs,
   backup,
 } from "../src/model.js";
+import { gentleGuide } from "../src/gentle.js";
 import { exerciseDemo } from "../src/exerciseDemos.js";
 import {
   regions,
@@ -17,6 +18,7 @@ import {
   limits,
   preferences,
   tailoredPool,
+  withYogaDay,
   review,
 } from "../src/adaptations.js";
 
@@ -73,7 +75,7 @@ test("custom days keep separate saved exercises for each focus through a backup"
   assert.throws(() => backup(JSON.stringify(s)), /Backup validation failed/);
 });
 
-test("every supported injury, condition and movement limit uses light exercises with demos and preserves rest", () => {
+test("every supported injury, condition and movement limit uses light exercises with videos or illustrated instructions and preserves rest", () => {
   for (const choice of Object.keys({ ...regions, ...conditions, ...limits })) {
     const s =
       choice in limits
@@ -91,7 +93,9 @@ test("every supported injury, condition and movement limit uses light exercises 
             named(pool).includes(x.name) &&
             x.target === 1 &&
             x.light &&
-            exerciseDemo(x.name),
+            (x.gentle
+              ? gentleGuide(x)?.steps.length === 3
+              : exerciseDemo(x.name)),
         ),
       );
       assert.ok(!p.omitted.some((x) => named(p.items).includes(x)));
@@ -111,14 +115,26 @@ test("health adjustments respect injuries, available equipment and movement limi
   );
   s.trainingPrefs.conditions.push("Knee pain");
   s.trainingPrefs.limits = ["No standing"];
-  assert.deepEqual(named(tailoredPool(s, movements)), ["Chest press"]);
+  assert.deepEqual(named(tailoredPool(s, movements).filter((x) => !x.gentle)), [
+    "Chest press",
+  ]);
   s.trainingPrefs.equipment = ["Bodyweight"];
-  assert.ok(plan(s, 0).blocked);
-  assert.deepEqual(plan(s, 0).items, []);
+  assert.ok(plan(s, 0).chairYoga);
+  assert.ok(
+    plan(s, 0).items.every(
+      (x) => x.equipment === "Bodyweight" && x.group === "Chair yoga",
+    ),
+  );
   delete s.trainingPrefs.equipment;
   s.trainingPrefs.conditions.push("Shoulder injury");
+  assert.ok(tailoredPool(s, movements).every((x) => x.gentle));
+  assert.ok(
+    plan(s, 4).items.some((x) => x.name === "Supported knee extension"),
+  );
+  s.trainingPrefs.equipment = ["Machines"];
   assert.deepEqual(tailoredPool(s, movements), []);
   assert.equal(plan(s, 4).blocked, true);
+  assert.ok(plan(s, 4).bodyweightOff);
 });
 
 test("a shoulder restriction replaces pressing without changing the custom routine or history", () => {
@@ -127,12 +143,23 @@ test("a shoulder restriction replaces pressing without changing the custom routi
   const before = structuredClone(s);
   s.trainingPrefs = { conditions: ["Shoulder injury"], tailor: true };
   const p = plan(s, today);
-  assert.equal(p.focus, "Alternatives");
+  assert.equal(p.focus, "Push");
   assert.deepEqual(named(p.items), [
-    "Leg curl",
-    "Hip abduction",
-    "Seated calf raise",
+    "Supported shoulder blade glide",
+    "Supported elbow extension",
   ]);
+  assert.ok(p.items.every((x) => x.gentle && x.light && x.target === 1));
+  assert.ok(
+    !tailoredPool(s, movements).some((x) =>
+      /press|pushdown|row|fly|lateral raise/i.test(x.name),
+    ),
+  );
+  assert.ok(!plan(s, (today + 1) % 7).items.some((x) => x.group === "Legs"));
+  s.trainingPrefs.equipment = ["Machines"];
+  const unavailable = plan(s, today);
+  assert.equal(unavailable.focus, "Push");
+  assert.ok(unavailable.blocked && !unavailable.items.length);
+  delete s.trainingPrefs.equipment;
   assert.deepEqual(p.omitted, before.studioTraining.custom[today]);
   assert.deepEqual(s.studioTraining, before.studioTraining);
   assert.deepEqual(s.studioSessions, before.studioSessions);
@@ -164,4 +191,80 @@ test("existing restrictions stay opt-in, recognised aliases combine, and notes o
   delete s.settings.healthnotes;
   s.trainingPrefs.notes = "See clinician";
   assert.ok(plan(s, 0).blocked);
+});
+
+test("every affected area has a seated option on a relevant day with all four movement limits", () => {
+  const cases = [
+    ["Knee pain", "Legs", "Supported knee extension"],
+    ["Shoulder injury", "Push", "Supported shoulder blade glide"],
+    ["Back pain", "Pull", "Supported rib breathing"],
+    ["Neck pain", "Push", "Supported neck relaxation"],
+    ["Wrist or elbow injury", "Pull", "Supported hand opening"],
+    ["Hip or ankle injury", "Legs", "Supported ankle pumps"],
+  ];
+  assert.deepEqual(
+    cases.map(([label]) => label),
+    Object.keys(regions),
+  );
+  for (const [label, focus, movement] of cases) {
+    const s = adjusted([label], {
+      limits: Object.keys(limits),
+      equipment: ["Bodyweight"],
+    });
+    s.studioTraining.assign = { 0: focus };
+    const p = plan(s, 0);
+    assert.equal(p.focus, focus);
+    assert.ok(named(p.items).includes(movement), label);
+    assert.ok(
+      p.items.every(
+        (x) =>
+          x.light &&
+          x.gentle &&
+          gentleGuide(x).why &&
+          gentleGuide(x).steps.length === 3,
+      ),
+    );
+    assert.ok(p.canChooseYoga);
+    s.trainingPrefs = withYogaDay(s.trainingPrefs, 0, true);
+    const yoga = plan(s, 0);
+    assert.ok(yoga.chairYoga);
+    assert.ok(
+      yoga.items.length >= 3 &&
+        yoga.items.every((x) => x.group === "Chair yoga" && x.gentle),
+    );
+    assert.equal(plan(s, 1).items.length, 0);
+    assert.equal(plan(s, 2).chairYoga, false);
+    assert.deepEqual(plan(backup(JSON.stringify(s)), 0), yoga);
+    s.trainingPrefs = withYogaDay(s.trainingPrefs, 0, false);
+    assert.deepEqual(plan(s, 0), p);
+  }
+});
+
+test("combined restrictions still exclude conflicting guides, including a saved yoga day", () => {
+  const s = adjusted(
+    [
+      "shoulder pain",
+      "elbow injury",
+      "Neck pain",
+      "Knee pain",
+      "Back pain",
+      "Hip or ankle injury",
+    ],
+    { yogaDays: [0] },
+  );
+  const pool = tailoredPool(s, movements);
+  assert.ok(pool.every((x) => x.gentle));
+  assert.ok(
+    !pool.some((x) =>
+      /cat–cow|elbow|shoulder blade|knee extension|heel slide/i.test(x.name),
+    ),
+  );
+  assert.ok(plan(s, 0).chairYoga);
+  s.settings.conditions = ["Recent surgery"];
+  assert.deepEqual(tailoredPool(s, movements), []);
+  assert.equal(plan(s, 0).blocked, true);
+  assert.equal(plan(s, 0).chairYoga, false);
+  s.settings.conditions = [];
+  s.trainingPrefs.notes = "Personal restrictions";
+  assert.deepEqual(plan(s, 0).items, []);
 });

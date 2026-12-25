@@ -460,7 +460,15 @@ function basePlan(s, day) {
     if (match) items.push(match);
   }
   if (profile.enabled)
-    return adjustedPlan(s, profile, movements, focus, list, original || items);
+    return adjustedPlan(
+      s,
+      profile,
+      movements,
+      focus,
+      list,
+      original || items,
+      day,
+    );
   if (preferred.length) {
     const missing = focus
       .split(" & ")

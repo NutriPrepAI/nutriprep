@@ -1,7 +1,9 @@
 import { useState } from "react";
 import { Check, ChevronRight, HeartPulse, ShieldCheck } from "lucide-react";
-import { useApp, Button, Modal } from "./ui";
-import { days, weekday, plan, active } from "./model";
+import { gentleGuide } from "./gentle";
+import { gentlePoster } from "./gentlePoster";
+import { useApp, Button, Modal, Tabs } from "./ui";
+import { days, weekday, plan, active, trainingFocus } from "./model";
 import {
   conditions,
   regions,
@@ -9,6 +11,7 @@ import {
   limits,
   preferences,
   labels,
+  withYogaDay,
 } from "./adaptations";
 
 export function AdjustButton({ day }) {
@@ -63,6 +66,51 @@ function Choices({ title, options, values, onChange, locked = [] }) {
   );
 }
 
+function RoutineChoice({ p, day, onChange }) {
+  if (p.bodyweightOff)
+    return (
+      <small>
+        To include seated options and chair yoga, select Bodyweight in Change
+        Plan.
+      </small>
+    );
+  if (!p.canChooseYoga) return p.chairYoga ? <b>Chair yoga</b> : null;
+  return (
+    <div className="routine-choice">
+      <small>Routine for {days[day]} · Repeats weekly</small>
+      <Tabs
+        items={["Tailored", "Chair yoga"]}
+        value={p.chairYoga ? "Chair yoga" : "Tailored"}
+        onChange={(v) => onChange(v === "Chair yoga")}
+      />
+    </div>
+  );
+}
+
+export function GuidedInfo({ x }) {
+  const guide = gentleGuide(x);
+  return (
+    <details className="guided-info">
+      <summary>
+        <span>
+          <img src={gentlePoster(guide)} alt="" />
+          <span className="grow">
+            <b>{x.name}</b>
+            <small>{x.reps} · View steps</small>
+          </span>
+          <ChevronRight />
+        </span>
+      </summary>
+      <p>{guide.why}</p>
+      <ol className="exercise-steps">
+        {guide.steps.map((step) => (
+          <li key={step}>{step}</li>
+        ))}
+      </ol>
+    </details>
+  );
+}
+
 export function Adjustments() {
   const { s, change, date, modal, go, user } = useApp();
   const prefs = s.trainingPrefs || {};
@@ -77,8 +125,9 @@ export function Adjustments() {
     ...review,
   ];
   const additional = selected.filter((v) => !known.includes(v));
+  const [routine, setRoutine] = useState(prefs);
   const config = {
-    ...prefs,
+    ...routine,
     conditions: selected,
     limits: avoid,
     notes,
@@ -87,8 +136,10 @@ export function Adjustments() {
   const draft = { ...s, trainingPrefs: config };
   const profile = preferences(draft);
   const current = modal.day ?? weekday(date);
-  const day = Array.from({ length: 7 }, (_, i) => (current + i) % 7).find((n) =>
-    s.studioTraining.days.includes(n),
+  const [day, setDay] = useState(() =>
+    Array.from({ length: 7 }, (_, i) => (current + i) % 7).find((n) =>
+      s.studioTraining.days.includes(n),
+    ),
   );
   const preview = day == null ? null : plan(draft, day);
   const tailoring = profile.enabled;
@@ -96,6 +147,7 @@ export function Adjustments() {
     change(
       (d) => {
         d.trainingPrefs = { ...config, tailor: tailoring };
+        if (!tailoring) delete d.trainingPrefs.yogaDays;
         if (
           labels(prefs.conditions).join() !== selected.join() ||
           labels(prefs.limits).join() !== avoid.join() ||
@@ -105,7 +157,7 @@ export function Adjustments() {
       },
       tailoring ? "Workout preferences saved" : "Original routine restored",
     );
-    go("Workout");
+    go("Workout", "My Plan", day);
   }
   return (
     <Modal title="Injuries & health">
@@ -200,18 +252,38 @@ export function Adjustments() {
                       ? "Your adjusted workout"
                       : "Original routine"}
               </h3>
-              {preview && (
-                <small>
-                  {day !== current && "Next workout · "}
-                  {days[day]} · {preview.focus}
-                </small>
+              {preview && !profile.needsReview && (
+                <select
+                  aria-label="Review training day"
+                  value={day}
+                  onChange={(e) => setDay(Number(e.target.value))}
+                >
+                  {s.studioTraining.days.map((d) => (
+                    <option key={d} value={d}>
+                      {days[d]} · {trainingFocus(s.studioTraining, d)}
+                    </option>
+                  ))}
+                </select>
               )}
-              {preview?.items.map((x) => (
-                <div className="spread" key={x.name}>
-                  <b>{x.name}</b>
-                  <small>{x.light ? x.reps : x.equipment}</small>
-                </div>
-              ))}
+              {preview?.adjusted && (
+                <RoutineChoice
+                  p={preview}
+                  day={day}
+                  onChange={(yoga) =>
+                    setRoutine(withYogaDay(routine, day, yoga))
+                  }
+                />
+              )}
+              {preview?.items.map((x) =>
+                gentleGuide(x) ? (
+                  <GuidedInfo key={x.name} x={x} />
+                ) : (
+                  <div className="spread" key={x.name}>
+                    <b>{x.name}</b>
+                    <small>{x.light ? x.reps : x.equipment}</small>
+                  </div>
+                ),
+              )}
               {preview?.reason && <p>{preview.reason}</p>}
               {!preview && (
                 <p>
@@ -221,7 +293,7 @@ export function Adjustments() {
             </div>
             {!!preview?.omitted?.length && (
               <small>
-                Left out of this session · {preview.omitted.join(", ")}
+                Paused for this session · {preview.omitted.join(", ")}
               </small>
             )}
             {profile.notes && (
@@ -245,7 +317,7 @@ export function Adjustments() {
             )}
             <small>
               {tailoring
-                ? "Your original plan stays saved. Changes apply to each scheduled day."
+                ? "Your limits apply to all training days. Chair yoga is saved by weekday. Your original routine stays saved."
                 : "Your existing training schedule and exercises will be used."}
             </small>
             <Button className="primary" onClick={save} disabled={!!active(s)}>
@@ -266,7 +338,8 @@ export function Adjustments() {
   );
 }
 
-export function PlanGuidance({ p }) {
+export function PlanGuidance({ p, day }) {
+  const { s, change } = useApp();
   if (!p.adjusted) return null;
   return (
     <div className="plan-guidance">
@@ -274,6 +347,17 @@ export function PlanGuidance({ p }) {
         <HeartPulse />
         {p.blocked ? "Review needed" : "Adjusted for you"}
       </h3>
+      {day != null && !active(s) && (
+        <RoutineChoice
+          p={p}
+          day={day}
+          onChange={(yoga) =>
+            change((d) => {
+              d.trainingPrefs = withYogaDay(d.trainingPrefs, day, yoga);
+            }, days[day] + " routine updated")
+          }
+        />
+      )}
       <p>{p.reason}</p>
       {!p.blocked && (
         <details>

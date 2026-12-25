@@ -5,7 +5,16 @@ import {
   useDownloads,
   useVideoSource,
 } from "./offlineVideos";
-import { Play, Repeat, RefreshCw, Download, CheckCircle2 } from "lucide-react";
+import { gentleGuide } from "./gentle";
+import { gentlePoster } from "./gentlePoster";
+import {
+  BookOpen,
+  Play,
+  Repeat,
+  RefreshCw,
+  Download,
+  CheckCircle2,
+} from "lucide-react";
 import { useApp, Modal, Tabs, Button, Row } from "./ui";
 import { lookup, sessionDay, setsOf, movements } from "./model";
 import { exerciseDemo } from "./exerciseDemos";
@@ -17,10 +26,10 @@ export function exercisePoster(name) {
   return demo && mediaPath(demo.clip) + ".jpg";
 }
 
-export function DemoIcon() {
+export function DemoIcon({ guide }) {
   return (
     <span className="demo-icon" aria-hidden="true">
-      <Play size={14} fill="currentColor" />
+      {guide ? <BookOpen size={16} /> : <Play size={14} fill="currentColor" />}
     </span>
   );
 }
@@ -215,6 +224,7 @@ export function ExerciseGuide({ x, offlineClose }) {
   const { name } = x;
   const movement = { ...lookup(name), ...x };
   const demo = exerciseDemo(name);
+  const guide = gentleGuide(x);
   const photos = demo && movementPhotos[name];
   const [view, setView] = useState("Instructions");
   const items = photos
@@ -224,6 +234,16 @@ export function ExerciseGuide({ x, offlineClose }) {
     <Modal title={name} close={offlineClose}>
       <div className="exercise-guide stack">
         {demo && <DemoPlayer name={name} clip={demo.clip} />}
+        {guide && (
+          <>
+            <img className="guide-poster" alt="" src={gentlePoster(guide)} />
+            <p>{guide.why}</p>
+            <small>
+              Only try this if your clinician has cleared the movement. Use no
+              added weight and stop if symptoms change.
+            </small>
+          </>
+        )}
         <div className="exercise-tags">
           <b>{movement.targetMuscle || movement.group}</b>
           {movement.equipment && <span>{movement.equipment}</span>}
@@ -244,9 +264,9 @@ export function ExerciseGuide({ x, offlineClose }) {
               />
             ))}
           </div>
-        ) : demo ? (
+        ) : demo || guide ? (
           <ol className="exercise-steps">
-            {demo.steps.map((step) => (
+            {(demo || guide).steps.map((step) => (
               <li key={step}>{step}</li>
             ))}
           </ol>

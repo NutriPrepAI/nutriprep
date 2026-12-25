@@ -507,16 +507,98 @@ try {
   await p.goto(address + "?view=adapt");
   await click("Shoulder injury");
   await click("Review workout");
-  await modal().getByText("Leg curl", { exact: true }).waitFor();
+  const reviewDay = field("Review training day");
+  const pushDay = Number(await reviewDay.inputValue());
+  await reviewDay.selectOption(String((pushDay + 1) % 7));
+  await text("Supported elbow bend");
+  await reviewDay.selectOption(String(pushDay));
+  const glide = "Supported shoulder blade glide";
+  const extension = "Supported elbow extension";
+  await modal().getByText(glide, { exact: true }).click();
+  assert.equal(
+    await modal().locator("details[open] .exercise-steps li").count(),
+    3,
+  );
+  await modal().getByText(extension, { exact: true }).waitFor();
+  assert.equal(await modal().getByText("Leg curl", { exact: true }).count(), 0);
+  await click("Chair yoga");
+  await text("Seated mountain pose");
+  assert.equal(await modal().getByText("Seated cat–cow").count(), 0);
+  await click("Tailored");
   await click("Save preferences");
   await text("Adjusted for you");
   const baseTraining = (await record()).studioTraining;
   assert.ok(Object.values(baseTraining.custom).flat().includes("Bench press"));
   await click("Exercises");
+  assert.equal(await p.locator(".exercise-tile").count(), 9);
+  await p
+    .getByRole("combobox", { name: "Muscle group" })
+    .selectOption("Shoulders");
+  assert.equal(await p.locator(".exercise-tile").count(), 1);
+  await p.locator(".exercise-tile").click();
+  assert.equal(await modal().locator(".exercise-steps li").count(), 3);
+  assert.equal(await modal().locator("video").count(), 0);
+  assert.ok(
+    await modal()
+      .locator(".guide-poster")
+      .evaluate(async (img) => {
+        await img.decode();
+        return img.naturalWidth > 0;
+      }),
+  );
+  await click("Close");
+  await p
+    .getByRole("combobox", { name: "Muscle group" })
+    .selectOption("Chair yoga");
   assert.equal(await p.locator(".exercise-tile").count(), 3);
   await click("All demos");
   assert.equal(await p.locator(".exercise-tile").count(), 70);
   await click("My Plan");
+  await click("Start Workout");
+  assert.ok(await btn("Begin session").isDisabled());
+  await field("Include " + extension).check();
+  await click("Begin session");
+  assert.equal((await record()).studioActive.items.length, 1);
+  assert.equal((await record()).studioActive.items[0].name, extension);
+  assert.equal(await field("Weight (kg)").count(), 0);
+  assert.equal(await field("Reps").inputValue(), "3");
+  await click("Log set");
+  assert.equal(await btn("Log set").count(), 0);
+  await click("Finish workout");
+  await click("Save workout");
+  await click("My Plan");
+  await click("Chair yoga");
+  await click("Start Workout");
+  await field("Include Seated mountain pose").check();
+  await click("Begin session");
+  assert.equal(await field("Weight (kg)").count(), 0);
+  await field("Breaths").fill("2");
+  await click("Log set");
+  await click("Finish workout");
+  await click("Save workout");
+  const yogaSession = (await record()).studioSessions.at(-1);
+  assert.deepEqual(yogaSession.items[0].sets, [
+    { weight: 0, reps: 2, unit: "breaths" },
+  ]);
+  assert.ok(yogaSession.adjusted);
+  await click("My Plan");
+  await click("Tailored");
+  const weekButtons = p.locator(".week button");
+  const restDay = weekButtons.filter({ hasText: "Rest" }).first();
+  const restIndex = await restDay.evaluate((el) =>
+    Array.from(el.parentElement.children).indexOf(el),
+  );
+  await restDay.click();
+  await p.locator(".adjust-link").click();
+  await click("Review workout");
+  const nextDay = Number(await reviewDay.inputValue());
+  assert.notEqual(nextDay, restIndex);
+  await click("Save preferences");
+  assert.equal(
+    await weekButtons.nth(nextDay).getAttribute("aria-pressed"),
+    "true",
+  );
+  await weekButtons.nth(pushDay).click();
   await p.locator(".adjust-link").click();
   await click("Shoulder injury");
   await click("Review workout");
@@ -564,7 +646,7 @@ try {
     baseTraining.custom,
   );
   console.log(
-    "PASS workout adjustments, original routine restore, blocked suggestions and split edits during active and paused sessions",
+    "PASS guided movement selection, chair yoga, rest-day navigation, original routine restore, blocked suggestions and split edits during active and paused sessions",
   );
   await p.context().close();
   p = await browser.newPage({

@@ -351,6 +351,7 @@ function Studio({ account, status, exit }) {
     );
   const [toast, notify] = useState(""),
     [foodTab, setFoodTab] = useState("Diary"),
+    [workDay, setWorkDay] = useState(),
     [workTab, setWorkTab] = useState(
       view === "exercises" ? "Exercises" : "My Plan",
     );
@@ -398,9 +399,10 @@ function Studio({ account, status, exit }) {
     if (win) notify("🏆 " + win.text);
     else if (message) notify(message);
   }
-  function go(name, sub) {
+  function go(name, sub, reviewedDay) {
     dismiss();
     setTab(name);
+    if (name !== "Workout" || reviewedDay != null) setWorkDay(reviewedDay);
     if (name === "Food") setFoodTab(sub || "Diary");
     if (name === "Workout") setWorkTab(sub || "My Plan");
     if (name === "Home") setDate(localDay());
@@ -450,6 +452,8 @@ function Studio({ account, status, exit }) {
     setFoodTab,
     workTab,
     setWorkTab,
+    workDay,
+    setWorkDay,
     date,
     setDate,
     modal,

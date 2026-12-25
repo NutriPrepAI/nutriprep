@@ -53,26 +53,35 @@ import { DemoIcon, ExerciseGuide, exercisePoster } from "./exerciseGuide";
 import { warm } from "./catalog";
 import { allWorkouts } from "./activityImports";
 import { clock, walkPace } from "./walk";
-import { Adjustments, AdjustButton, PlanGuidance } from "./adjustments";
+import { gentleGuide } from "./gentle";
+import { gentlePoster } from "./gentlePoster";
+import {
+  Adjustments,
+  AdjustButton,
+  PlanGuidance,
+  GuidedInfo,
+} from "./adjustments";
 import { preferences, tailoredPool, unitFor } from "./adaptations";
 const groupNames = [...new Set(movements.map((x) => x.group))];
 const equipment = [...new Set(movements.map((x) => x.equipment))];
 const picture = (x) =>
-  exercisePoster(x.name) ||
-  "./assets/" +
-    ({
-      Chest: "press",
-      Shoulders: "lift",
-      Back: "barbell",
-      Legs: "legs",
-      Core: "core",
-      Biceps: "arms",
-      Triceps: "pushup",
-      Glutes: "legs",
-      Hamstrings: "barbell",
-      Cardio: "core",
-    }[x.group] || "press") +
-    ".jpg";
+  gentleGuide(x)
+    ? gentlePoster(gentleGuide(x))
+    : exercisePoster(x.name) ||
+      "./assets/" +
+        ({
+          Chest: "press",
+          Shoulders: "lift",
+          Back: "barbell",
+          Legs: "legs",
+          Core: "core",
+          Biceps: "arms",
+          Triceps: "pushup",
+          Glutes: "legs",
+          Hamstrings: "barbell",
+          Cardio: "core",
+        }[x.group] || "press") +
+        ".jpg";
 const detail = {
   "Back & Biceps": "Rows and curls",
   "Chest & Triceps": "Presses and triceps work",
@@ -97,7 +106,7 @@ const getDay = (s, day) => (day === weekday(localDay()) ? "Today" : days[day]);
 export function WorkoutHero({ home, p, day, onStart }) {
   const { s, go, open, date } = useApp(),
     a = active(s);
-  const title = a?.day || p.focus;
+  const title = a?.day || (p.chairYoga ? "Chair yoga" : p.focus);
   const adjusted = a ? a.adjusted : p.adjusted;
   return (
     <section className={"workout-hero " + (home ? "home-hero" : "")}>
@@ -114,7 +123,7 @@ export function WorkoutHero({ home, p, day, onStart }) {
         </span>
         <h2>
           {title}
-          {!a && p.items.length > 0 && home ? " Day" : ""}
+          {!a && !p.chairYoga && p.items.length > 0 && home ? " Day" : ""}
         </h2>
         <p>
           {p.blocked
@@ -180,6 +189,7 @@ function Exercises({ select }) {
     profile.enabled && (!all || select)
       ? tailoredPool(s, movements, profile)
       : movements;
+  const groups = [...new Set([...groupNames, ...pool.map((x) => x.group)])];
   const saved = useDownloads();
   const available = (x) => saved.includes(exerciseDemo(x.name)?.clip);
   const terms = search.trim().toLowerCase().split(/\s+/);
@@ -204,11 +214,23 @@ function Exercises({ select }) {
               : "Filtered by your limits and equipment"}
           </small>
           {!select && (
-            <button className="link" onClick={() => showAll(!all)}>
+            <button
+              className="link"
+              onClick={() => {
+                showAll(!all);
+                if (!groupNames.includes(group)) setGroup("All");
+              }}
+            >
               {all ? "My options" : "All demos"}
             </button>
           )}
         </div>
+      )}
+      {pool.some((x) => x.gentle) && (
+        <p className="guided-note">
+          Seated guides and chair yoga · Only use movements your clinician has
+          cleared.
+        </p>
       )}
       <div className="exercise-filters">
         <Field
@@ -220,7 +242,7 @@ function Exercises({ select }) {
         />
         <Select
           label="Muscle group"
-          items={["All", ...groupNames]}
+          items={["All", ...groups]}
           value={group}
           onChange={(e) => setGroup(e.target.value)}
         />
@@ -278,7 +300,14 @@ function Exercises({ select }) {
           <div className="spread library-title">
             <h2>Exercise library</h2>
             <small aria-live="polite">
-              {list.length} {list.length === 1 ? "demo" : "demos"}
+              {list.length}{" "}
+              {list.some((x) => x.gentle)
+                ? list.length === 1
+                  ? "option"
+                  : "options"
+                : list.length === 1
+                  ? "demo"
+                  : "demos"}
             </small>
           </div>
           <div className="exercise-grid">
@@ -296,11 +325,11 @@ function Exercises({ select }) {
                       aria-label="Saved offline"
                     />
                   )}
-                  <DemoIcon />
+                  <DemoIcon guide={x.gentle} />
                 </span>
                 <b>{x.name}</b>
                 <small>
-                  {x.group} · {x.equipment}
+                  {x.group} · {x.gentle ? "Guide" : x.equipment}
                 </small>
               </button>
             ))}
@@ -318,7 +347,9 @@ function Exercises({ select }) {
   );
 }
 const setLabel = (set) =>
-  (set.unit === "min" ? "" : (set.weight || 0) + " kg × ") +
+  (set.unit === "min" || set.unit === "breaths" || !set.weight
+    ? ""
+    : set.weight + " kg × ") +
   set.reps +
   " " +
   (set.unit || "reps");
@@ -445,9 +476,9 @@ function HistoryList() {
   );
 }
 export function Workout() {
-  const { s, open, date, workTab, setWorkTab, modal } = useApp();
-  const [day, setDay] = useState(weekday(date)),
-    [paused, pause] = useState(false);
+  const { s, open, date, workTab, setWorkTab, workDay, setWorkDay } = useApp();
+  const day = workDay ?? weekday(date);
+  const [paused, pause] = useState(false);
   const p = plan(s, day),
     a = active(s);
   const start = () => {
@@ -506,14 +537,10 @@ export function Workout() {
                   <button
                     key={n}
                     aria-pressed={day === i}
-                    onClick={() => setDay(i)}
+                    onClick={() => setWorkDay(i)}
                   >
                     <b>{n}</b>
-                    <small>
-                      {plan(s, i)
-                        .focus.split(/[ &]/)[0]
-                        .replace(/^Alternatives$/, "Alt.")}
-                    </small>
+                    <small>{plan(s, i).focus.split(/[ &]/)[0]}</small>
                   </button>
                 ))}
               </div>
@@ -560,7 +587,7 @@ export function Workout() {
             >
               {days[day]} · {p.focus}
             </SectionTitle>
-            <PlanGuidance p={p} />
+            <PlanGuidance p={p} day={day} />
             {p.missing && (
               <p>
                 No {p.missing.join(" or ").toLowerCase()} exercises match your
@@ -573,7 +600,11 @@ export function Workout() {
                 key={i}
                 image={picture(x)}
                 sub={<PlanTarget x={x} p={p} />}
-                right={exercisePoster(x.name) && <DemoIcon />}
+                right={
+                  (x.gentle || exercisePoster(x.name)) && (
+                    <DemoIcon guide={x.gentle} />
+                  )
+                }
                 onClick={() => open({ id: "exercise", x })}
               >
                 {x.name}
@@ -910,6 +941,8 @@ function SetEntry({ x, a, last, edit, tick }) {
   const { s } = useApp();
   const first = x.sets.length === 0;
   const cycling = x.name === "Cycling";
+  const guided = gentleGuide(x);
+  const unloaded = cycling || guided;
   const target = first ? nextTarget(s, x, a) : null;
   const defaultReps = target
     ? Math.min(target.cap, Math.max(10, target.floor))
@@ -922,7 +955,9 @@ function SetEntry({ x, a, last, edit, tick }) {
         ? last?.unit === "min"
           ? last.reps
           : 3
-        : (x.suggested ?? last?.reps ?? (x.light ? 6 : defaultReps)),
+        : guided
+          ? 3
+          : (x.suggested ?? last?.reps ?? (x.light ? 6 : defaultReps)),
   );
   const [choice, choose] = useState(null);
   function apply(kg, count, action) {
@@ -934,9 +969,9 @@ function SetEntry({ x, a, last, edit, tick }) {
     e.preventDefault();
     edit((rec) => {
       rec.items[rec.index].sets.push({
-        weight: cycling ? 0 : +weight,
+        weight: unloaded ? 0 : +weight,
         reps: +reps,
-        unit: unitFor(x.name),
+        unit: guided ? x.unit : unitFor(x.name),
       });
       rec.restUntil = Date.now() + (rec.restSeconds ?? x.rest ?? 90) * 1000;
     });
@@ -948,8 +983,8 @@ function SetEntry({ x, a, last, edit, tick }) {
         <ProgressionPrompt target={target} apply={apply} choice={choice} />
       )}
       <form onSubmit={save}>
-        <div className={cycling ? "" : "pair"}>
-          {!cycling && (
+        <div className={unloaded ? "" : "pair"}>
+          {!unloaded && (
             <Field
               label="Weight (kg)"
               name="weight"
@@ -967,7 +1002,13 @@ function SetEntry({ x, a, last, edit, tick }) {
           )}
           <Field
             label={
-              cycling ? "Minutes" : x.name === "Plank" ? "Seconds" : "Reps"
+              guided?.breaths
+                ? "Breaths"
+                : cycling
+                  ? "Minutes"
+                  : x.name === "Plank"
+                    ? "Seconds"
+                    : "Reps"
             }
             name="reps"
             required
@@ -1041,7 +1082,7 @@ function Session({ a, pause }) {
 
   const profile = preferences(s);
   const outdated =
-    profile.enabled &&
+    (profile.enabled || x.gentle) &&
     (!x.light ||
       !tailoredPool(s, movements, profile).some(
         (item) => item.name === x.name,
@@ -1096,15 +1137,19 @@ function Session({ a, pause }) {
               Previous session ·{" "}
               {prev ? prev.sets.map(setLabel).join(", ") : "No previous sets"}
             </small>
-            <SetFeedback x={x} />
-            <SetEntry
-              key={x.name + "-" + x.sets.length}
-              x={x}
-              a={a}
-              last={last}
-              edit={edit}
-              tick={tick}
-            />
+            {!x.light && <SetFeedback x={x} />}
+            {x.gentle && x.sets.length ? (
+              <small>Movement logged. Rest or move on when comfortable.</small>
+            ) : (
+              <SetEntry
+                key={x.name + "-" + x.sets.length}
+                x={x}
+                a={a}
+                last={last}
+                edit={edit}
+                tick={tick}
+              />
+            )}
           </>
         )}
         <RestTools a={a} x={x} edit={edit} left={left} />
@@ -1167,6 +1212,17 @@ export function WorkoutDialog() {
       <Modal title="Choose replacement">
         <Exercises
           select={(v) => {
+            const guide = gentleGuide(v);
+            if (
+              guide &&
+              !confirm(
+                v.name +
+                  "\n\n" +
+                  guide.why +
+                  "\n\nOnly try this if your clinician has cleared it. Add this movement?",
+              )
+            )
+              return;
             change((d) => {
               const a = active(d),
                 item = a.items[a.index],
@@ -1232,9 +1288,18 @@ export function WorkoutDialog() {
       </Modal>
     );
   }
-  const p = plan(s, day);
+  return <StartWorkout p={plan(s, day)} />;
+}
+
+function StartWorkout({ p }) {
+  const { s, change, go } = useApp();
+  const [cleared, setCleared] = useState([]);
+  const guided = p.items.some((x) => x.gentle);
+  const items = p.items.filter((x) => !x.gentle || cleared.includes(x.name));
   return (
-    <Modal title={p.focus + " workout"}>
+    <Modal
+      title={p.chairYoga ? "Chair yoga · " + p.focus : p.focus + " workout"}
+    >
       <div className="stack">
         <PlanGuidance p={p} />
         <p>
@@ -1242,26 +1307,52 @@ export function WorkoutDialog() {
             ? "Only start if you are symptom-free at rest and cleared for light exercise. Warm up gradually. Stop for pain, dizziness, chest discomfort or unusual breathlessness."
             : "Warm up for 5–10 minutes. Stop if you feel pain or dizziness."}
         </p>
-        {p.items.map((it, i) => (
-          <div key={i} className="spread">
-            <b>{it.name}</b>
-            <small>{targets(it, s)}</small>
-          </div>
-        ))}
+        {guided && (
+          <b>
+            Select only the guided movements your clinician has cleared for you.
+          </b>
+        )}
+        {p.items.map((it, i) =>
+          it.gentle ? (
+            <div key={it.name} className="guided-pick">
+              <GuidedInfo x={it} />
+              <label className="check">
+                <input
+                  type="checkbox"
+                  aria-label={"Include " + it.name}
+                  checked={cleared.includes(it.name)}
+                  onChange={(event) =>
+                    setCleared(
+                      event.target.checked
+                        ? [...cleared, it.name]
+                        : cleared.filter((name) => name !== it.name),
+                    )
+                  }
+                />
+                Include in session
+              </label>
+            </div>
+          ) : (
+            <div key={i} className="spread">
+              <b>{it.name}</b>
+              <small>{targets(it, s)}</small>
+            </div>
+          ),
+        )}
         <Button
           icon={Play}
           className="primary"
-          disabled={p.blocked || !p.items.length}
+          disabled={p.blocked || !items.length}
           onClick={() => {
             if (!active(s))
               change((d) => {
                 d.studioActive = {
                   date: new Date().toISOString(),
                   localDate: localDay(),
-                  day: p.focus,
+                  day: p.chairYoga ? "Chair yoga · " + p.focus : p.focus,
                   adjusted: !!p.adjusted,
                   ...(p.coached ? { phase: p.phase } : {}),
-                  items: p.items.map((it) => ({ ...it, sets: [] })),
+                  items: items.map((it) => ({ ...it, sets: [] })),
                   index: 0,
                 };
               });
