@@ -316,21 +316,30 @@ export function Scan() {
                 </div>
               </div>
             )}
-            <div className="pair">
-              {["Take photo", "Upload photo"].map((title, i) => (
-                <label className="btn file" key={title}>
-                  {i ? <ImagePlus /> : <Camera />}
-                  {title}
-                  <input
-                    aria-label={title}
-                    disabled={phase !== "idle"}
-                    type="file"
-                    accept="image/*"
-                    capture={i ? undefined : "environment"}
-                    onChange={choose}
-                  />
-                </label>
-              ))}
+            <div className="stack" style={{ gap: 10 }}>
+              <label className="btn file primary" style={{ justifyContent: "center", minHeight: 54, borderRadius: 16 }}>
+                <Camera />
+                Scan Meal · Open Camera
+                <input
+                  aria-label="Scan Meal with camera"
+                  disabled={phase !== "idle"}
+                  type="file"
+                  accept="image/*"
+                  capture="environment"
+                  onChange={choose}
+                />
+              </label>
+              <label className="btn file" style={{ alignSelf: "center", fontSize: 13, padding: "8px 14px" }}>
+                <ImagePlus />
+                Upload photo instead
+                <input
+                  aria-label="Upload meal photo"
+                  disabled={phase !== "idle"}
+                  type="file"
+                  accept="image/*"
+                  onChange={choose}
+                />
+              </label>
             </div>
             <Message>
               {error || (phase === "prepare" ? "Preparing photo…" : "")}
