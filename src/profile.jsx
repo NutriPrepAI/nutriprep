@@ -1,3 +1,4 @@
+import { Capacitor, registerPlugin } from "@capacitor/core";
 import { TrainerLink, CheerSettings, GoalShortcut } from "./motivation";
 import { useState, useEffect } from "react";
 import {
@@ -994,6 +995,28 @@ export function ProfileDialog() {
       msg(err.message);
     }
   }
+  const [healthBusy, setHealthBusy] = useState(false);
+
+  async function readAppleSteps() {
+    setHealthBusy(true);
+    msg("");
+    try {
+      const reading = await registerPlugin("NutriPrepHealth").readToday();
+      if (!Number.isInteger(reading.count) ||
+          reading.count < 0 ||
+          reading.count > 200000 ||
+          reading.day !== localDay()) {
+        throw new Error("Invalid or outdated step reading.");
+      }
+      setDate(reading.day);
+      open({ id: "steps", reading });
+    } catch (error) {
+      msg(error.message || "Unable to read Apple Health.");
+    } finally {
+      setHealthBusy(false);
+    }
+  }
+
   const contents = {
     "steps-help": (
       <div className="stack">
@@ -1002,6 +1025,15 @@ export function ProfileDialog() {
           apps. Use your phone’s daily counter to include those steps.
         </p>
         <h3>iPhone · Apple Health</h3>
+        {Capacitor.getPlatform() === "ios" && (
+          <>
+            <Button className="primary" icon={HeartPulse}
+              disabled={healthBusy} onClick={readAppleSteps}>
+              {healthBusy ? "Reading steps..." : "Connect Apple Health"}
+            </Button>
+            <small>Review your total before saving it to NutriPrep. If signed in, saving updates your cloud account.</small>
+          </>
+        )}
         <p>
           Carry your iPhone with Fitness Tracking enabled. In Health, open Steps
           to check today’s count. Enter that total here or import your Health

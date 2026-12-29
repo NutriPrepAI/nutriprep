@@ -6,3 +6,5 @@ test-results/
 /release/
 
 /widgets/android/app/src/main/assets/www/
+
+/www-ios/
