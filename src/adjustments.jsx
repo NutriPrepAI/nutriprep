@@ -11,6 +11,7 @@ import {
   limits,
   preferences,
   labels,
+  canonical,
   withYogaDay,
 } from "./adaptations";
 
@@ -35,19 +36,18 @@ export function AdjustButton({ day }) {
   );
 }
 
-function Choices({ title, options, values, onChange, locked = [] }) {
+function Choices({ title, options, values, onChange }) {
   return (
     <fieldset className="adapt-options">
       <legend>{title}</legend>
       <div>
         {options.map((name) => {
-          const checked = values.includes(name) || locked.includes(name);
+          const checked = values.includes(name);
           return (
             <button
               type="button"
               key={name}
               aria-pressed={checked}
-              disabled={locked.includes(name)}
               onClick={() =>
                 onChange(
                   checked
@@ -115,7 +115,9 @@ export function Adjustments() {
   const { s, change, date, modal, go, user } = useApp();
   const prefs = s.trainingPrefs || {};
   const inherited = labels(s.settings.conditions);
-  const [selected, setSelected] = useState(() => labels(prefs.conditions));
+  const [selected, setSelected] = useState(() =>
+    labels([...inherited, ...labels(prefs.conditions)]),
+  );
   const [avoid, setAvoid] = useState(() => labels(prefs.limits));
   const [notes, setNotes] = useState(prefs.notes || "");
   const [stage, setStage] = useState(0);
@@ -124,16 +126,36 @@ export function Adjustments() {
     ...Object.keys(conditions),
     ...review,
   ];
-  const additional = selected.filter((v) => !known.includes(v));
+  const additional = labels([
+    ...inherited,
+    ...labels(prefs.conditions),
+  ]).filter((v) => !known.includes(v));
   const [routine, setRoutine] = useState(prefs);
+  const removedFromGoals = inherited.filter((v) => !selected.includes(v));
+  const retainedGoals = inherited.filter((v) => selected.includes(v));
+  const rawGoals = Array.isArray(s.settings.conditions)
+    ? s.settings.conditions
+    : s.settings.conditions
+      ? [s.settings.conditions]
+      : [];
+  const updatedGoals = rawGoals.filter((v) =>
+    retainedGoals.includes(canonical(v)),
+  );
   const config = {
     ...routine,
-    conditions: selected,
+    conditions: selected.filter((v) => !retainedGoals.includes(v)),
     limits: avoid,
     notes,
     tailor: true,
   };
-  const draft = { ...s, trainingPrefs: config };
+  const draft = {
+    ...s,
+    settings: {
+      ...s.settings,
+      ...(removedFromGoals.length ? { conditions: updatedGoals } : {}),
+    },
+    trainingPrefs: config,
+  };
   const profile = preferences(draft);
   const current = modal.day ?? weekday(date);
   const [day, setDay] = useState(() =>
@@ -146,10 +168,13 @@ export function Adjustments() {
   function save() {
     change(
       (d) => {
+        if (removedFromGoals.length)
+          d.settings.conditions = updatedGoals;
         d.trainingPrefs = { ...config, tailor: tailoring };
         if (!tailoring) delete d.trainingPrefs.yogaDays;
         if (
-          labels(prefs.conditions).join() !== selected.join() ||
+          removedFromGoals.length ||
+          labels(prefs.conditions).join() !== config.conditions.join() ||
           labels(prefs.limits).join() !== avoid.join() ||
           prefs.notes !== notes
         )
@@ -165,7 +190,8 @@ export function Adjustments() {
         {!stage ? (
           <>
             <p>
-              Choose all that apply. For a new injury or unstable condition,
+              Choose all that apply. Tap again to unselect an option. For a new
+              injury or unstable condition,
               select an option under “Needs individual guidance”.
             </p>
             <Choices
@@ -173,14 +199,12 @@ export function Adjustments() {
               options={Object.keys(regions)}
               values={selected}
               onChange={setSelected}
-              locked={inherited}
             />
             <Choices
               title="Health conditions"
               options={Object.keys(conditions)}
               values={selected}
               onChange={setSelected}
-              locked={inherited}
             />
             <Choices
               title="Movement limits"
@@ -193,7 +217,6 @@ export function Adjustments() {
               options={[...review, ...additional]}
               values={selected}
               onChange={setSelected}
-              locked={inherited}
             />
             {(!!inherited.length || s.settings.healthnotes?.trim()) && (
               <small>
@@ -204,7 +227,8 @@ export function Adjustments() {
                     ? ["Health restrictions"]
                     : []),
                 ].join(", ")}
-                . Update these in My Goals.
+                . Tap a selected condition to remove it. Saving updates My Goals
+                too. Written health restrictions can still be edited in My Goals.
               </small>
             )}
             {prefs.notes && (

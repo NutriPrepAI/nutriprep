@@ -532,6 +532,40 @@ try {
     serviceWorkers: "block",
   });
   init();
+  // Conditions inherited from My Goals must be editable, and saving only
+  // removes the explicitly unselected ones (including canonical aliases).
+  await p.goto(address);
+  await nav("Profile");
+  await click("Settings");
+  await field("Conditions (comma separated)").fill("shoulder pain, Type 2 diabetes");
+  await click("Save goals");
+  await p.goto(address + "?view=adapt");
+  assert.equal(await btn("Shoulder injury").getAttribute("aria-pressed"), "true");
+  assert.equal(await btn("Diabetes").getAttribute("aria-pressed"), "true");
+  await click("Shoulder injury");
+  assert.equal(await btn("Shoulder injury").getAttribute("aria-pressed"), "false");
+  await click("Shoulder injury");
+  assert.equal(await btn("Shoulder injury").getAttribute("aria-pressed"), "true");
+  await click("Shoulder injury");
+  await click("Review workout");
+  await click("Save preferences");
+  assert.deepEqual((await record()).settings.conditions, ["Type 2 diabetes"]);
+  await p.goto(address + "?view=adapt");
+  assert.equal(await btn("Shoulder injury").getAttribute("aria-pressed"), "false");
+  assert.equal(await btn("Diabetes").getAttribute("aria-pressed"), "true");
+  await click("Diabetes");
+  await click("Review workout");
+  await click("Use original routine");
+  assert.deepEqual((await record()).settings.conditions, []);
+  assert.deepEqual((await record()).trainingPrefs.conditions, []);
+  assert.equal((await record()).trainingPrefs.tailor, false);
+  console.log("PASS inherited injury toggle, save, reopen, preserved other conditions and restore original routine");
+  await p.context().close();
+  p = await browser.newPage({
+    viewport: { width: 390, height: 844 },
+    serviceWorkers: "block",
+  });
+  init();
   await p.goto(address + "?view=adapt");
   await click("Shoulder injury");
   await click("Review workout");
