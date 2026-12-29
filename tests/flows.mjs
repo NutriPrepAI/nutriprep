@@ -97,6 +97,34 @@ try {
   );
   await nav("Food");
   await click("AI Scan");
+  // A visible tap must reach the native picker, without an intermediate button.
+  const camera = field("Scan Meal with camera");
+  const upload = field("Upload meal photo");
+  assert.equal(await camera.getAttribute("capture"), "environment");
+  assert.equal(await upload.getAttribute("capture"), null);
+  const picker = p.waitForEvent("filechooser");
+  await camera.click();
+  await (await picker).setFiles("assets/rice.jpg");
+  await p.getByAltText("Meal preview").waitFor();
+  assert.match(await p.getByAltText("Meal preview").getAttribute("src"), /^data:image\/jpeg;base64,/);
+  // Simulate an iPhone/WebKit environment lacking createImageBitmap.
+  const cameraPhoto = await p.getByAltText("Meal preview").getAttribute("src");
+  await p.evaluate(() => {
+    window.__testImageBitmap = window.createImageBitmap;
+    window.createImageBitmap = undefined;
+  });
+  const gallery = p.waitForEvent("filechooser");
+  await upload.click();
+  await (await gallery).setFiles("assets/bowl.jpg");
+  await p.waitForFunction((earlier) => {
+    const image = document.querySelector('img[alt="Meal preview"]');
+    return image?.src.startsWith("data:image/jpeg;base64,") && image.src !== earlier;
+  }, cameraPhoto);
+  await p.evaluate(() => {
+    window.createImageBitmap = window.__testImageBitmap;
+    delete window.__testImageBitmap;
+  });
+  console.log("PASS camera-first picker, gallery picker and fallback image decoder");
   await click("Try sample portions");
   await p.locator(".scan-sweep").waitFor();
   await click("Cancel scan");

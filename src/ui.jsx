@@ -291,16 +291,43 @@ export function Nutrition() {
 export async function photo(file, width = 1200) {
   if (!file || file.size > 20000000)
     throw Error("Choose an image under 20 MB.");
-  const bmp = await createImageBitmap(file).catch(() => {
+  // Older iOS/WebKit versions and some camera formats cannot use
+  // createImageBitmap. Fall back to the browser's native image decoder.
+  let source, objectURL;
+  try {
+    if (typeof createImageBitmap === "function") {
+      try {
+        source = await createImageBitmap(file);
+      } catch {
+        // Try HTMLImageElement below.
+      }
+    }
+    if (!source) {
+      objectURL = URL.createObjectURL(file);
+      source = await new Promise((resolve, reject) => {
+        const image = new Image();
+        image.onload = () => resolve(image);
+        image.onerror = reject;
+        image.src = objectURL;
+      });
+    }
+    const w = source.naturalWidth || source.width;
+    const h = source.naturalHeight || source.height;
+    if (!w || !h) throw Error("Empty image");
+    const ratio = Math.min(1, width / Math.max(w, h));
+    const c = document.createElement("canvas");
+    c.width = Math.max(1, Math.round(w * ratio));
+    c.height = Math.max(1, Math.round(h * ratio));
+    c.getContext("2d").drawImage(source, 0, 0, c.width, c.height);
+    const jpeg = c.toDataURL("image/jpeg", 0.78);
+    if (!jpeg.startsWith("data:image/jpeg;base64,")) throw Error("Invalid image");
+    return jpeg;
+  } catch {
     throw Error("Unable to read photo. Try a JPEG or PNG.");
-  });
-  const ratio = Math.min(1, width / Math.max(bmp.width, bmp.height));
-  const c = document.createElement("canvas");
-  c.width = Math.max(1, Math.round(bmp.width * ratio));
-  c.height = Math.max(1, Math.round(bmp.height * ratio));
-  c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
-  bmp.close();
-  return c.toDataURL("image/jpeg", 0.78);
+  } finally {
+    source?.close?.();
+    if (objectURL) URL.revokeObjectURL(objectURL);
+  }
 }
 export function download(name, data, type = "application/json") {
   if (window.NP_NATIVE === "android")
