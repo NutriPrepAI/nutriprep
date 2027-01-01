@@ -50,6 +50,7 @@ import {
 } from "./model";
 import { Scan } from "./photoScan";
 import { TextMeal } from "./foodText";
+import { barcodeProduct, scaleBarcode, validBarcode, portionLabel } from "./barcode";
 
 function foodImage(m) {
   if (/^data:image\/(jpeg|png|webp);base64,/.test(m.photo)) return m.photo;
@@ -79,7 +80,7 @@ function Description({ m }) {
     <>
       {m.name}
       <small>
-        {m.servings || 1} serving{m.servings > 1 ? "s" : ""} · Protein{" "}
+        {portionLabel(m)} · Protein{" "}
         {round(+m.protein || 0)} g
       </small>
     </>
@@ -575,14 +576,17 @@ function MealEditor() {
   } = useApp();
   const edit = j != null,
     fav = s.studioFavourites.some((x) => same(x, m));
+  const measured = !!m.barcode && !m.supplementId;
+  const initialAmount = measured ? (m.barcodeQuantity || (m.servings || 1) * 100) : (m.servings || 1);
+  const [unit, setUnit] = useState(m.barcodeUnit === "mL" ? "mL" : "g");
   const [pic, setPic] = useState(m.photo || ""),
     [error, setError] = useState(""),
-    [portion, setPortion] = useState(m.servings || 1);
+    [portion, setPortion] = useState(initialAmount);
   const [values, setValues] = useState(
     Object.fromEntries(keys.map((k) => [k, m[k] ?? ""])),
   );
-  const [base, setBase] = useState(values);
-  const [size, setSize] = useState(m.servings || 1);
+  const [base, setBase] = useState(measured && m.barcodeBase ? m.barcodeBase : values);
+  const [size, setSize] = useState(measured && m.barcodeBase ? 100 : initialAmount);
   function scale(q) {
     setPortion(q);
     if (q > 0)
@@ -603,7 +607,8 @@ function MealEditor() {
       ...fields,
       name: fields.name.trim(),
       photo: pic,
-      servings: +portion,
+      servings: measured ? +portion / 100 : +portion,
+      ...(measured ? { barcodeQuantity: +portion, barcodeUnit: unit, barcodeBase: Object.fromEntries(keys.map(k => [k, base[k] === "" ? "" : Number(base[k]) * 100 / size])) } : {}),
     };
     if (!edit) delete meal.supplementId;
     if (!meal.name) return setError("Enter a food name.");
@@ -653,7 +658,7 @@ function MealEditor() {
           label="Food name"
           name="name"
           placeholder="e.g. Greek yogurt"
-          defaultValue={m.name}
+          defaultValue={measured ? (m.name || "").replace(/\s*\(100 g\/ml\)$/i, "") : m.name}
           required
           maxLength={140}
         />
@@ -673,20 +678,19 @@ function MealEditor() {
             name="type"
             defaultValue={type || m.type || "Snack"}
           />
-          <Field
-            label="Servings"
-            type="number"
-            min=".01"
-            max="100"
-            step="any"
-            required
-            value={portion}
-            onChange={(e) => scale(e.target.value)}
-          />
+          {measured ? (
+            <Field label="Amount consumed" type="number" min=".1" max="10000" step="any" required value={portion} onChange={(e) => scale(e.target.value)} />
+          ) : (
+            <Field label="Servings" type="number" min=".01" max="100" step="any" required value={portion} onChange={(e) => scale(e.target.value)} />
+          )}
         </div>
+        {measured && (
+          <Select label="Unit" items={["g", "mL"]} value={unit} onChange={(e) => setUnit(e.target.value)} />
+        )}
         <small>
-          Total for {portion} serving(s) · {formatDay(date)}
+          {measured ? `Total for ${portion || 0} ${unit} · Automatically scaled from the nutrition label. Choose the unit printed on the label; no density conversion is applied.` : `Total for ${portion} serving(s) · ${formatDay(date)}`}
         </small>
+        {measured && keys.some(k => values[k] === "") && <Message>Some nutrition values are unavailable. Check the package label and fill in missing values before logging.</Message>}
         <div className="pair">
           {keys.map((k, i) => (
             <Field
@@ -696,8 +700,8 @@ function MealEditor() {
               max={i ? 5000 : 50000}
               step="any"
               type="number"
-              required={!i}
-              placeholder="0"
+              required={!i || (measured && i < 4)}
+              placeholder={measured ? "Not available" : "0"}
               value={values[k]}
               onChange={(e) => {
                 const next = { ...values, [k]: e.target.value };
@@ -780,91 +784,104 @@ export function Barcode({ onProduct }) {
   const [code, setCode] = useState(""),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false),
-    [camera, setCamera] = useState(false);
-  const video = useRef(null);
-  useEffect(() => {
-    if (!camera) return;
-    let stopped = false,
-      controls;
-    import("@zxing/browser")
-      .then(async ({ BrowserMultiFormatOneDReader }) => {
-        if (stopped) return;
-        controls =
-          await new BrowserMultiFormatOneDReader().decodeFromConstraints(
-            { video: { facingMode: "environment" } },
-            video.current,
-            (result, err, ctrl) => {
-              if (!stopped && result) {
-                setCode(result.getText());
-                ctrl.stop();
-                setCamera(false);
-              }
-            },
-          );
-        if (stopped) controls.stop();
-      })
-      .catch(() => {
-        setError("Camera unavailable. Enter the barcode below.");
-        setCamera(false);
-      });
-    return () => {
-      stopped = true;
-      controls?.stop();
-    };
-  }, [camera]);
-  async function lookup() {
-    if (!/^\d{8,14}$/.test(code)) return setError("Enter 8–14 barcode digits.");
+    [camera, setCamera] = useState(false),
+    [cameraStatus, setCameraStatus] = useState("");
+  const video = useRef(null), activeRequest = useRef(null);
+  useEffect(() => () => activeRequest.current?.abort(), []);
+  async function lookup(raw = code) {
+    const value = String(raw).trim();
+    if (!validBarcode(value)) return setError("Enter a valid 8, 12, 13 or 14-digit barcode.");
+    if (activeRequest.current) return;
+    const controller = new AbortController();
+    activeRequest.current = controller;
+    const timer = setTimeout(() => controller.abort(), 15000);
     setBusy(true);
     setError("");
     setCamera(false);
     try {
       const response = await fetch(
-        "https://world.openfoodfacts.org/api/v2/product/" +
-          code +
-          ".json?fields=product_name,nutriments,image_front_small_url",
-        { signal: AbortSignal.timeout(15000) },
+        "https://world.openfoodfacts.org/api/v2/product/" + value +
+        ".json?fields=product_name,nutriments,image_front_small_url,product_quantity_unit,quantity,serving_size",
+        { signal: controller.signal },
       );
-      const { product } = await response.json();
-      if (!product)
-        throw Error("No match. Check the barcode or enter manually.");
-      const n = product.nutriments || {};
-      onProduct({
-        name: product.product_name || "",
-        barcode: code,
-        cal:
-          n["energy-kcal_100g"] ??
-          (n.energy_100g ? round(n.energy_100g / 4.184) : ""),
-        protein: n.proteins_100g ?? "",
-        carbs: n.carbohydrates_100g ?? "",
-        fat: n.fat_100g ?? "",
-        fibre: n.fiber_100g ?? "",
-        image: product.image_front_small_url,
-      });
+      if (response.status === 404) throw Error("Product not found. Check the barcode or enter manually.");
+      if (!response.ok) throw Error("Product database unavailable. Try again or enter the label manually.");
+      const data = await response.json();
+      if (data.status === 0) throw Error("Product not found. Check the barcode or enter manually.");
+      onProduct(barcodeProduct(value, data.product));
     } catch (e) {
-      setError(e.message);
+      setError(e.name === "AbortError" ? "Lookup timed out. Try again or enter manually." : e.message);
     } finally {
+      clearTimeout(timer);
+      if (activeRequest.current === controller) activeRequest.current = null;
       setBusy(false);
     }
   }
+  useEffect(() => {
+    if (!camera) return;
+    let stopped = false, controls, matched = false;
+    setCameraStatus("Opening camera…");
+    const stopTracks = () => video.current?.srcObject?.getTracks().forEach(track => track.stop());
+    const hide = () => { if (document.hidden) setCamera(false); };
+    document.addEventListener("visibilitychange", hide);
+    import("@zxing/browser")
+      .then(async ({ BrowserMultiFormatOneDReader }) => {
+        if (stopped || !video.current) return;
+        controls = await new BrowserMultiFormatOneDReader().decodeFromConstraints(
+          { video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false },
+          video.current,
+          (result, err, ctrl) => {
+            if (stopped || matched || !result) return;
+            const detected = result.getText().trim();
+            if (!validBarcode(detected)) return;
+            matched = true;
+            setCode(detected);
+            ctrl?.stop();
+            stopTracks();
+            setCamera(false);
+            lookup(detected);
+          },
+        );
+        if (stopped || matched) controls.stop();
+        else setCameraStatus("Hold the barcode steady inside the frame.");
+      })
+      .catch(() => {
+        if (stopped) return;
+        stopTracks();
+        setError("Camera unavailable. Allow camera access or enter the barcode below.");
+        setCamera(false);
+      });
+    return () => {
+      stopped = true;
+      controls?.stop();
+      stopTracks();
+      document.removeEventListener("visibilitychange", hide);
+    };
+  }, [camera]);
   return (
     <div className="stack">
-      {camera && <video muted playsInline ref={video} className="preview" />}
-      <Button icon={ScanBarcode} onClick={() => setCamera(!camera)}>
+      {camera && (
+        <div className="barcode-camera">
+          <video muted autoPlay playsInline ref={video} className="preview" />
+          <div className="barcode-guide" aria-hidden="true" />
+        </div>
+      )}
+      {camera && <small role="status">{cameraStatus}</small>}
+      <Button className="primary" icon={ScanBarcode} disabled={busy} onClick={() => { setError(""); setCamera(!camera); }}>
         {camera ? "Stop camera" : "Scan with camera"}
       </Button>
       <Field
         label="Product barcode"
         inputMode="numeric"
+        maxLength={14}
         value={code}
-        onChange={(e) => setCode(e.target.value.trim())}
+        onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
       />
-      <Button disabled={busy} onClick={lookup}>
+      <Button disabled={busy} onClick={() => lookup()}>
         {busy ? "Looking up…" : "Find product"}
       </Button>
       <Message>{error}</Message>
-      <small>
-        Open Food Facts · Verify values per 100 g or 100 ml against the label.
-      </small>
+      <small>Open Food Facts · Verify nutrition against your package label.</small>
     </div>
   );
 }
@@ -880,7 +897,7 @@ export function FoodDialog() {
       <Modal title="Barcode lookup">
         <Barcode
           onProduct={(m) =>
-            open({ id: "log", m: { ...m, name: m.name + " (100 g/ml)" }, type })
+            open({ id: "log", m, type })
           }
         />
         <Button className="full" onClick={() => open({ id: "log", type })}>
@@ -1067,7 +1084,6 @@ function PreviousMeals() {
           <div className="history-entries" key={source}>
             {entries.map((meal, i) => {
               const image = foodImage(meal);
-              const servings = meal.servings || 1;
               return (
                 <label className="history-entry" key={i}>
                   <input
@@ -1091,7 +1107,7 @@ function PreviousMeals() {
                     <b>{meal.name}</b>
                     <small>
                       {types.includes(meal.type) ? meal.type : "Snack"} ·{" "}
-                      {servings} {+servings === 1 ? "serving" : "servings"}
+                      {portionLabel(meal)}
                     </small>
                   </span>
                   <span className="history-cal">

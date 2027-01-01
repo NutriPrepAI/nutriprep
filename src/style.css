@@ -4989,3 +4989,9 @@ dialog.route-screen .route-map {
   font-size: 14px;
   margin-bottom: 14px;
 }
+
+/* A non-blocking aiming guide for packaged-food barcodes. */
+.barcode-camera { position: relative; overflow: hidden; background: #07111d; border-radius: 14px; }
+.barcode-camera .preview { display: block; width: 100%; height: 220px; object-fit: contain; }
+.barcode-guide { pointer-events: none; position: absolute; left: 9%; right: 9%; top: 31%; bottom: 31%; border: 2px solid #fff; border-radius: 12px; box-shadow: 0 0 0 100vmax #0003; }
+.barcode-guide::after { content: ""; position: absolute; top: 50%; left: 4%; right: 4%; border-top: 2px solid #ff5555; }
