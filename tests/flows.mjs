@@ -99,11 +99,12 @@ try {
   await click("AI Scan");
   // A visible tap must reach the native picker, without an intermediate button.
   const camera = field("Scan Meal with camera");
-  const upload = field("Upload meal photo");
   assert.equal(await camera.getAttribute("capture"), "environment");
-  assert.equal(await upload.getAttribute("capture"), null);
+  assert.equal(await modal().locator('input[type="file"]').count(), 1);
+  assert.equal(await modal().getByText("Upload photo instead").count(), 0);
+  assert.equal(await p.locator(".scan-idle").getByText("Scan a meal", { exact: true }).count(), 1);
   const picker = p.waitForEvent("filechooser");
-  await camera.click();
+  await p.locator(".scan-idle").click();
   await (await picker).setFiles("assets/rice.jpg");
   await p.getByAltText("Meal preview").waitFor();
   assert.match(await p.getByAltText("Meal preview").getAttribute("src"), /^data:image\/jpeg;base64,/);
@@ -113,9 +114,9 @@ try {
     window.__testImageBitmap = window.createImageBitmap;
     window.createImageBitmap = undefined;
   });
-  const gallery = p.waitForEvent("filechooser");
-  await upload.click();
-  await (await gallery).setFiles("assets/bowl.jpg");
+  const retake = p.waitForEvent("filechooser");
+  await p.locator(".scan-idle").click();
+  await (await retake).setFiles("assets/bowl.jpg");
   await p.waitForFunction((earlier) => {
     const image = document.querySelector('img[alt="Meal preview"]');
     return image?.src.startsWith("data:image/jpeg;base64,") && image.src !== earlier;
@@ -124,7 +125,7 @@ try {
     window.createImageBitmap = window.__testImageBitmap;
     delete window.__testImageBitmap;
   });
-  console.log("PASS camera-first picker, gallery picker and fallback image decoder");
+  console.log("PASS single scan card, camera retake and fallback image decoder");
   await click("Try sample portions");
   await p.locator(".scan-sweep").waitFor();
   await click("Cancel scan");
@@ -933,10 +934,10 @@ try {
   await p.getByText(/, Original/).waitFor();
   await nav("Food");
   await click("AI Scan");
-  await modal()
-    .locator("input[type=file]")
-    .last()
-    .setInputFiles("assets/rice.jpg");
+  assert.equal(await modal().getByRole("button", { name: "Analyse photo" }).count(), 0);
+  const signedInPicker = p.waitForEvent("filechooser");
+  await p.locator(".scan-idle").click();
+  await (await signedInPicker).setFiles("assets/rice.jpg");
   await click("Analyse photo");
   await field("Rice (g)").fill("150");
   assert.match(await p.locator(".scan-result").innerText(), /180/);

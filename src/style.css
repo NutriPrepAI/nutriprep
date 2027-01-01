@@ -2652,6 +2652,20 @@ dialog:has(.exercise-guide) {
   padding: 16px;
   background: linear-gradient(125deg, #10344a, #101f37);
 }
+.scan-idle.file {
+  justify-content: flex-start;
+  color: inherit;
+  flex: none;
+  text-align: left;
+}
+.scan-card-title {
+  display: block;
+  font-size: 16px;
+  font-weight: 700;
+}
+.scan-idle.file:has(input:disabled) {
+  opacity: 0.6;
+}
 .scan-idle svg,
 .gps-panel > svg {
   color: #65dbff;

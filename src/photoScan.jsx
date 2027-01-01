@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import {
   Camera,
-  ImagePlus,
   Sparkles,
   Plus,
   ScanLine,
@@ -305,47 +304,31 @@ export function Scan() {
           </>
         ) : (
           <>
-            {image ? (
+            {image && (
               <img className="preview" alt="Meal preview" src={image} />
-            ) : (
-              <div className="scan-idle">
-                <ScanLine />
-                <div>
-                  <h3>Scan a meal</h3>
-                  <small>Keep the whole plate in the frame.</small>
-                </div>
-              </div>
             )}
-            <div className="stack" style={{ gap: 10 }}>
-              <label className="btn file primary" style={{ justifyContent: "center", minHeight: 54, borderRadius: 16 }}>
-                <Camera />
-                Scan Meal · Open Camera
-                <input
-                  aria-label="Scan Meal with camera"
-                  disabled={phase !== "idle"}
-                  type="file"
-                  accept="image/*"
-                  capture="environment"
-                  onChange={choose}
-                />
-              </label>
-              <label className="btn file" style={{ alignSelf: "center", fontSize: 13, padding: "8px 14px" }}>
-                <ImagePlus />
-                Upload photo instead
-                <input
-                  aria-label="Upload meal photo"
-                  disabled={phase !== "idle"}
-                  type="file"
-                  accept="image/*"
-                  onChange={choose}
-                />
-              </label>
-            </div>
+            <label className="scan-idle file">
+              <ScanLine />
+              <span>
+                <strong className="scan-card-title">
+                  {image ? "Retake photo" : "Scan a meal"}
+                </strong>
+                <small>Keep the whole plate in the frame.</small>
+              </span>
+              <input
+                aria-label="Scan Meal with camera"
+                disabled={phase !== "idle"}
+                type="file"
+                accept="image/*"
+                capture="environment"
+                onChange={choose}
+              />
+            </label>
             <Message>
               {error || (phase === "prepare" ? "Preparing photo…" : "")}
             </Message>
             {user ? (
-              <>
+              image && <>
                 <small>
                   Only tap Analyse photo if you’re comfortable sharing this
                   image with Google Gemini. Free-tier images may be used to
